@@ -1,0 +1,765 @@
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import {
+  AuthUser,
+  UserRole,
+  Merchant,
+  Store,
+  Branch,
+  Category,
+  Flyer,
+  OfferBanner,
+  Coupon,
+  PaymentRecord,
+  SubscriptionPlan,
+  PlatformSettings,
+  AppNotification,
+  SubscriptionPlanTier,
+  ConcernReport
+} from '../types';
+import {
+  INITIAL_PLANS,
+  INITIAL_MERCHANTS,
+  INITIAL_STORES,
+  INITIAL_BRANCHES,
+  INITIAL_CATEGORIES,
+  INITIAL_FLYERS,
+  INITIAL_OFFER_BANNERS,
+  INITIAL_COUPONS,
+  INITIAL_PAYMENTS,
+  INITIAL_NOTIFICATIONS,
+  INITIAL_SETTINGS,
+  INITIAL_CONCERN_REPORTS
+} from '../data/initialData';
+import { cleanExpiredFlyers } from '../utils/flyerUtils';
+
+export interface ToastMessage {
+  id: string;
+  type: 'success' | 'error' | 'info' | 'warning';
+  message: string;
+}
+
+interface AppContextType {
+  isAuthenticated: boolean;
+  currentUser: AuthUser | null;
+  login: (role: UserRole, email: string, merchantId?: string) => void;
+  logout: () => void;
+
+  role: UserRole;
+  setRole: (role: UserRole) => void;
+  activeMerchantId: string;
+  setActiveMerchantId: (id: string) => void;
+  activeMerchant: Merchant | undefined;
+  
+  activeNav: string;
+  setActiveNav: (nav: string) => void;
+  
+  // Data State
+  plans: SubscriptionPlan[];
+  merchants: Merchant[];
+  stores: Store[];
+  branches: Branch[];
+  categories: Category[];
+  flyers: Flyer[];
+  offerBanners: OfferBanner[];
+  coupons: Coupon[];
+  payments: PaymentRecord[];
+  notifications: AppNotification[];
+  settings: PlatformSettings;
+  concernReports: ConcernReport[];
+  toasts: ToastMessage[];
+  
+  // Handlers - Super Admin
+  addMerchant: (newMerchant: Omit<Merchant, 'id' | 'createdAt'>) => void;
+  updateMerchant: (id: string, updates: Partial<Merchant>) => void;
+  toggleMerchantStatus: (id: string) => void;
+  recordPayment: (payment: Omit<PaymentRecord, 'id'>) => void;
+  addConcernReport: (report: Omit<ConcernReport, 'id' | 'reportedDate'>) => void;
+  updateConcernReportStatus: (id: string, status: ConcernReport['status']) => void;
+  updateSubscriptionPlan: (merchantId: string, newPlan: SubscriptionPlanTier, endDate: string) => void;
+  updateSubscriptionPackage: (id: string, updates: Partial<SubscriptionPlan>) => void;
+  updatePlatformSettings: (newSettings: Partial<PlatformSettings>) => void;
+  approveBranch: (branchId: string) => void;
+  rejectBranch: (branchId: string, reason?: string) => void;
+  
+  // Handlers - Merchant
+  addStore: (store: Omit<Store, 'id' | 'createdAt'>) => void;
+  updateStore: (id: string, updates: Partial<Store>) => void;
+  deleteStore: (id: string) => void;
+  
+  addBranch: (branch: Omit<Branch, 'id'>) => void;
+  updateBranch: (id: string, updates: Partial<Branch>) => void;
+  deleteBranch: (id: string) => void;
+  
+  addCategory: (category: Omit<Category, 'id'>) => void;
+  updateCategory: (id: string, updates: Partial<Category>) => void;
+  deleteCategory: (id: string) => void;
+  
+  addFlyer: (flyer: Omit<Flyer, 'id' | 'createdAt' | 'viewsCount' | 'sharesCount'>) => void;
+  updateFlyer: (id: string, updates: Partial<Flyer>) => void;
+  deleteFlyer: (id: string) => void;
+  toggleFlyerStatus: (id: string) => void;
+  
+  addOfferBanner: (banner: Omit<OfferBanner, 'id'>) => void;
+  updateOfferBanner: (id: string, updates: Partial<OfferBanner>) => void;
+  deleteOfferBanner: (id: string) => void;
+  
+  addCoupon: (coupon: Omit<Coupon, 'id' | 'timesUsed'>) => void;
+  updateCoupon: (id: string, updates: Partial<Coupon>) => void;
+  deleteCoupon: (id: string) => void;
+  
+  // Helpers & Utility
+  addToast: (type: ToastMessage['type'], message: string) => void;
+  removeToast: (id: string) => void;
+  resetToDemoData: () => void;
+  markNotificationAsRead: (id: string) => void;
+}
+
+const AppContext = createContext<AppContextType | undefined>(undefined);
+
+export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  // Authentication State
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
+    const authSaved = localStorage.getItem('expensy_auth');
+    return authSaved === null ? true : authSaved === 'true';
+  });
+
+  // Load state from localStorage or fallback
+  const [role, setRoleState] = useState<UserRole>(() => {
+    return (localStorage.getItem('expensy_role') as UserRole) || 'super_admin';
+  });
+
+  const [activeMerchantId, setActiveMerchantIdState] = useState<string>(() => {
+    return localStorage.getItem('expensy_active_merchant') || 'mer_1';
+  });
+
+  const [currentUser, setCurrentUser] = useState<AuthUser | null>(() => {
+    const saved = localStorage.getItem('expensy_user');
+    if (saved) {
+      try { return JSON.parse(saved); } catch (e) { /* ignore */ }
+    }
+    return {
+      name: role === 'super_admin' ? 'Alex Thorne' : 'Store Owner',
+      email: role === 'super_admin' ? 'admin@expensy.com' : 'merchant@expensy.com',
+      role,
+      merchantId: role === 'merchant' ? activeMerchantId : undefined
+    };
+  });
+
+  const [activeNav, setActiveNavState] = useState<string>(() => {
+    return localStorage.getItem('expensy_active_nav') || 'dashboard';
+  });
+
+  const [plans, setPlans] = useState<SubscriptionPlan[]>(() => {
+    const saved = localStorage.getItem('expensy_plans');
+    return saved ? JSON.parse(saved) : INITIAL_PLANS;
+  });
+
+  const [merchants, setMerchants] = useState<Merchant[]>(() => {
+    const saved = localStorage.getItem('expensy_merchants');
+    return saved ? JSON.parse(saved) : INITIAL_MERCHANTS;
+  });
+
+  const [stores, setStores] = useState<Store[]>(() => {
+    const saved = localStorage.getItem('expensy_stores');
+    return saved ? JSON.parse(saved) : INITIAL_STORES;
+  });
+
+  const [branches, setBranches] = useState<Branch[]>(() => {
+    const saved = localStorage.getItem('expensy_branches');
+    return saved ? JSON.parse(saved) : INITIAL_BRANCHES;
+  });
+
+  const [categories, setCategories] = useState<Category[]>(() => {
+    const saved = localStorage.getItem('expensy_categories');
+    return saved ? JSON.parse(saved) : INITIAL_CATEGORIES;
+  });
+
+  const [flyers, setFlyers] = useState<Flyer[]>(() => {
+    const saved = localStorage.getItem('expensy_flyers');
+    const loaded = saved ? JSON.parse(saved) : INITIAL_FLYERS;
+    return cleanExpiredFlyers(loaded);
+  });
+
+  const [offerBanners, setOfferBanners] = useState<OfferBanner[]>(() => {
+    const saved = localStorage.getItem('expensy_offer_banners');
+    return saved ? JSON.parse(saved) : INITIAL_OFFER_BANNERS;
+  });
+
+  const [coupons, setCoupons] = useState<Coupon[]>(() => {
+    const saved = localStorage.getItem('expensy_coupons');
+    return saved ? JSON.parse(saved) : INITIAL_COUPONS;
+  });
+
+  const [payments, setPayments] = useState<PaymentRecord[]>(() => {
+    const saved = localStorage.getItem('expensy_payments');
+    return saved ? JSON.parse(saved) : INITIAL_PAYMENTS;
+  });
+
+  const [notifications, setNotifications] = useState<AppNotification[]>(() => {
+    const saved = localStorage.getItem('expensy_notifications');
+    return saved ? JSON.parse(saved) : INITIAL_NOTIFICATIONS;
+  });
+
+  const [settings, setSettings] = useState<PlatformSettings>(() => {
+    const saved = localStorage.getItem('expensy_settings');
+    return saved ? JSON.parse(saved) : INITIAL_SETTINGS;
+  });
+
+  const [concernReports, setConcernReports] = useState<ConcernReport[]>(() => {
+    const saved = localStorage.getItem('expensy_concern_reports');
+    return saved ? JSON.parse(saved) : INITIAL_CONCERN_REPORTS;
+  });
+
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  // Sync state to local storage
+  useEffect(() => {
+    localStorage.setItem('expensy_auth', String(isAuthenticated));
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    if (currentUser) {
+      localStorage.setItem('expensy_user', JSON.stringify(currentUser));
+    } else {
+      localStorage.removeItem('expensy_user');
+    }
+  }, [currentUser]);
+
+  useEffect(() => {
+    localStorage.setItem('expensy_role', role);
+  }, [role]);
+
+  useEffect(() => {
+    localStorage.setItem('expensy_active_merchant', activeMerchantId);
+  }, [activeMerchantId]);
+
+  useEffect(() => {
+    localStorage.setItem('expensy_active_nav', activeNav);
+  }, [activeNav]);
+
+  useEffect(() => {
+    localStorage.setItem('expensy_plans', JSON.stringify(plans));
+  }, [plans]);
+
+  useEffect(() => {
+    localStorage.setItem('expensy_merchants', JSON.stringify(merchants));
+  }, [merchants]);
+
+  useEffect(() => {
+    localStorage.setItem('expensy_stores', JSON.stringify(stores));
+  }, [stores]);
+
+  useEffect(() => {
+    localStorage.setItem('expensy_branches', JSON.stringify(branches));
+  }, [branches]);
+
+  useEffect(() => {
+    localStorage.setItem('expensy_categories', JSON.stringify(categories));
+  }, [categories]);
+
+  useEffect(() => {
+    localStorage.setItem('expensy_flyers', JSON.stringify(flyers));
+  }, [flyers]);
+
+  useEffect(() => {
+    localStorage.setItem('expensy_offer_banners', JSON.stringify(offerBanners));
+  }, [offerBanners]);
+
+  useEffect(() => {
+    localStorage.setItem('expensy_coupons', JSON.stringify(coupons));
+  }, [coupons]);
+
+  useEffect(() => {
+    localStorage.setItem('expensy_payments', JSON.stringify(payments));
+  }, [payments]);
+
+  useEffect(() => {
+    localStorage.setItem('expensy_notifications', JSON.stringify(notifications));
+  }, [notifications]);
+
+  useEffect(() => {
+    localStorage.setItem('expensy_settings', JSON.stringify(settings));
+  }, [settings]);
+
+  useEffect(() => {
+    localStorage.setItem('expensy_concern_reports', JSON.stringify(concernReports));
+  }, [concernReports]);
+
+  // Automatically delete flyers 5 hours after their expiry date and time
+  useEffect(() => {
+    const runAutoDeleteCheck = () => {
+      setFlyers(prevFlyers => {
+        const cleaned = cleanExpiredFlyers(prevFlyers);
+        if (cleaned.length !== prevFlyers.length) {
+          return cleaned;
+        }
+        return prevFlyers;
+      });
+    };
+
+    runAutoDeleteCheck();
+    const interval = setInterval(runAutoDeleteCheck, 10000); // Check every 10 seconds
+    return () => clearInterval(interval);
+  }, []);
+
+  // Derived current merchant
+  const activeMerchant = merchants.find(m => m.id === activeMerchantId) || merchants[0];
+
+  const setRole = (newRole: UserRole) => {
+    setRoleState(newRole);
+    setActiveNavState('dashboard');
+    addToast('info', `Switched view to ${newRole === 'super_admin' ? 'Super Admin' : 'Merchant Portal'}`);
+  };
+
+  const setActiveMerchantId = (id: string) => {
+    setActiveMerchantIdState(id);
+    const m = merchants.find(item => item.id === id);
+    if (m) {
+      addToast('info', `Switched active merchant to ${m.businessName}`);
+    }
+  };
+
+  const setActiveNav = (nav: string) => {
+    setActiveNavState(nav);
+  };
+
+  const addToast = (type: ToastMessage['type'], message: string) => {
+    const id = Date.now().toString() + Math.random().toString(36).substring(2, 5);
+    setToasts(prev => [...prev, { id, type, message }]);
+    setTimeout(() => {
+      removeToast(id);
+    }, 4000);
+  };
+
+  const removeToast = (id: string) => {
+    setToasts(prev => prev.filter(t => t.id !== id));
+  };
+
+  // Super Admin Actions
+  const addMerchant = (newMerchant: Omit<Merchant, 'id' | 'createdAt'>) => {
+    const id = `mer_${Date.now()}`;
+    const merchant: Merchant = {
+      ...newMerchant,
+      id,
+      createdAt: new Date().toISOString().split('T')[0]
+    };
+    setMerchants(prev => [merchant, ...prev]);
+    addToast('success', `Merchant "${merchant.businessName}" created successfully!`);
+  };
+
+  const updateMerchant = (id: string, updates: Partial<Merchant>) => {
+    setMerchants(prev => prev.map(m => m.id === id ? { ...m, ...updates } : m));
+    addToast('success', `Merchant updated successfully.`);
+  };
+
+  const toggleMerchantStatus = (id: string) => {
+    setMerchants(prev => prev.map(m => {
+      if (m.id === id) {
+        const nextStatus = m.status === 'active' ? 'inactive' : 'active';
+        addToast('info', `Merchant "${m.businessName}" status set to ${nextStatus}.`);
+        return { ...m, status: nextStatus };
+      }
+      return m;
+    }));
+  };
+
+  const recordPayment = (paymentData: Omit<PaymentRecord, 'id'>) => {
+    const id = `pay_${Date.now()}`;
+    const payment: PaymentRecord = { ...paymentData, id };
+    setPayments(prev => [payment, ...prev]);
+
+    // Update merchant paid/due amounts
+    setMerchants(prev => prev.map(m => {
+      if (m.id === paymentData.merchantId) {
+        const newPaid = m.paidAmount + paymentData.amount;
+        const newDue = Math.max(0, m.dueAmount - paymentData.amount);
+        const newStatus: Merchant['paymentStatus'] = newDue === 0 ? 'Paid' : 'Due';
+        return {
+          ...m,
+          paidAmount: newPaid,
+          dueAmount: newDue,
+          paymentStatus: newStatus
+        };
+      }
+      return m;
+    }));
+
+    addToast('success', `Payment of $${paymentData.amount} recorded for ${paymentData.merchantName}!`);
+  };
+
+  const addConcernReport = (reportData: Omit<ConcernReport, 'id' | 'reportedDate'>) => {
+    const id = `con_${Date.now()}`;
+    const report: ConcernReport = {
+      ...reportData,
+      id,
+      reportedDate: new Date().toISOString().split('T')[0]
+    };
+    setConcernReports(prev => [report, ...prev]);
+    addToast('success', `Concern "${reportData.title}" submitted successfully!`);
+  };
+
+  const updateConcernReportStatus = (id: string, status: ConcernReport['status']) => {
+    setConcernReports(prev => prev.map(r => r.id === id ? { ...r, status } : r));
+    addToast('success', `Concern status updated to ${status}.`);
+  };
+
+  const updateSubscriptionPlan = (merchantId: string, newPlan: SubscriptionPlanTier, endDate: string) => {
+    setMerchants(prev => prev.map(m => {
+      if (m.id === merchantId) {
+        addToast('success', `Subscription updated to ${newPlan} until ${endDate}`);
+        return {
+          ...m,
+          subscriptionPlan: newPlan,
+          subscriptionEnd: endDate
+        };
+      }
+      return m;
+    }));
+  };
+
+  const updateSubscriptionPackage = (id: string, updates: Partial<SubscriptionPlan>) => {
+    setPlans(prev => prev.map(p => p.id === id ? { ...p, ...updates } : p));
+    addToast('success', `Subscription package updated successfully.`);
+  };
+
+  const updatePlatformSettings = (newSettings: Partial<PlatformSettings>) => {
+    setSettings(prev => ({ ...prev, ...newSettings }));
+    addToast('success', 'Platform settings saved successfully.');
+  };
+
+  // Merchant Actions
+  const addStore = (storeData: Omit<Store, 'id' | 'createdAt'>) => {
+    const id = `st_${Date.now()}`;
+    const store: Store = {
+      ...storeData,
+      id,
+      createdAt: new Date().toISOString().split('T')[0]
+    };
+    setStores(prev => [store, ...prev]);
+    addToast('success', `Store "${store.name}" added successfully.`);
+  };
+
+  const updateStore = (id: string, updates: Partial<Store>) => {
+    setStores(prev => prev.map(s => s.id === id ? { ...s, ...updates } : s));
+    addToast('success', 'Store details updated.');
+  };
+
+  const deleteStore = (id: string) => {
+    setStores(prev => prev.filter(s => s.id !== id));
+    addToast('info', 'Store deleted.');
+  };
+
+  const approveBranch = (branchId: string) => {
+    let approvedBranchName = '';
+    let merchantIdForNotification = '';
+    
+    setBranches(prev => prev.map(b => {
+      if (b.id === branchId) {
+        approvedBranchName = b.name;
+        merchantIdForNotification = b.merchantId;
+        return {
+          ...b,
+          status: 'active',
+          approvalStatus: 'approved'
+        };
+      }
+      return b;
+    }));
+
+    if (approvedBranchName) {
+      addToast('success', `Branch "${approvedBranchName}" approved! Added to active directory.`);
+      
+      // Notify Merchant
+      const notif: AppNotification = {
+        id: `notif_${Date.now()}`,
+        title: 'Branch Request Approved',
+        message: `Your new branch "${approvedBranchName}" has been approved by Super Admin and is now live in the active directory!`,
+        timestamp: 'Just now',
+        type: 'success',
+        read: false,
+        roleTarget: 'merchant',
+        merchantId: merchantIdForNotification
+      };
+      setNotifications(prev => [notif, ...prev]);
+    }
+  };
+
+  const rejectBranch = (branchId: string, reason?: string) => {
+    let rejectedBranchName = '';
+    let merchantIdForNotification = '';
+
+    setBranches(prev => prev.map(b => {
+      if (b.id === branchId) {
+        rejectedBranchName = b.name;
+        merchantIdForNotification = b.merchantId;
+        return {
+          ...b,
+          status: 'rejected',
+          approvalStatus: 'rejected',
+          rejectionReason: reason || 'Requirements not met'
+        };
+      }
+      return b;
+    }));
+
+    if (rejectedBranchName) {
+      addToast('warning', `Branch "${rejectedBranchName}" request rejected.`);
+
+      // Notify Merchant
+      const notif: AppNotification = {
+        id: `notif_${Date.now()}`,
+        title: 'Branch Request Rejected',
+        message: `Your request for branch "${rejectedBranchName}" was rejected.${reason ? ' Reason: ' + reason : ''}`,
+        timestamp: 'Just now',
+        type: 'warning',
+        read: false,
+        roleTarget: 'merchant',
+        merchantId: merchantIdForNotification
+      };
+      setNotifications(prev => [notif, ...prev]);
+    }
+  };
+
+  const addBranch = (branchData: Omit<Branch, 'id'>) => {
+    const id = `br_${Date.now()}`;
+    const merchantObj = merchants.find(m => m.id === branchData.merchantId);
+    const branch: Branch = {
+      ...branchData,
+      id,
+      status: 'pending_approval',
+      approvalStatus: 'pending',
+      requestedAt: new Date().toISOString().split('T')[0]
+    };
+    setBranches(prev => [branch, ...prev]);
+    addToast('info', `Branch "${branch.name}" created and submitted for Super Admin review.`);
+
+    // Create Notification for Super Admin
+    const notif: AppNotification = {
+      id: `notif_branch_${Date.now()}`,
+      title: 'New Branch Approval Request',
+      message: `Merchant "${merchantObj?.businessName || 'Merchant'}" created branch "${branch.name}" in ${branch.city}. Pending review.`,
+      timestamp: 'Just now',
+      type: 'warning',
+      read: false,
+      roleTarget: 'super_admin'
+    };
+    setNotifications(prev => [notif, ...prev]);
+  };
+
+  const updateBranch = (id: string, updates: Partial<Branch>) => {
+    setBranches(prev => prev.map(b => b.id === id ? { ...b, ...updates } : b));
+    addToast('success', 'Branch updated.');
+  };
+
+  const deleteBranch = (id: string) => {
+    setBranches(prev => prev.filter(b => b.id !== id));
+    addToast('info', 'Branch removed.');
+  };
+
+  const addCategory = (categoryData: Omit<Category, 'id'>) => {
+    const id = `cat_${Date.now()}`;
+    const cat: Category = { ...categoryData, id };
+    setCategories(prev => [...prev, cat]);
+    addToast('success', `Category "${cat.name}" created.`);
+  };
+
+  const updateCategory = (id: string, updates: Partial<Category>) => {
+    setCategories(prev => prev.map(c => c.id === id ? { ...c, ...updates } : c));
+    addToast('success', 'Category updated.');
+  };
+
+  const deleteCategory = (id: string) => {
+    setCategories(prev => prev.filter(c => c.id !== id));
+    addToast('info', 'Category removed.');
+  };
+
+  const addFlyer = (flyerData: Omit<Flyer, 'id' | 'createdAt' | 'viewsCount' | 'sharesCount'>) => {
+    const id = `fly_${Date.now()}`;
+    const flyer: Flyer = {
+      ...flyerData,
+      id,
+      viewsCount: 0,
+      sharesCount: 0,
+      createdAt: new Date().toISOString().split('T')[0]
+    };
+    setFlyers(prev => [flyer, ...prev]);
+    addToast('success', `Flyer "${flyer.title}" created successfully!`);
+  };
+
+  const updateFlyer = (id: string, updates: Partial<Flyer>) => {
+    setFlyers(prev => prev.map(f => f.id === id ? { ...f, ...updates } : f));
+    addToast('success', 'Flyer updated.');
+  };
+
+  const deleteFlyer = (id: string) => {
+    setFlyers(prev => prev.filter(f => f.id !== id));
+    addToast('info', 'Flyer deleted.');
+  };
+
+  const toggleFlyerStatus = (id: string) => {
+    setFlyers(prev => prev.map(f => {
+      if (f.id === id) {
+        const nextStatus = f.status === 'published' ? 'deactivated' : 'published';
+        addToast('info', `Flyer status set to ${nextStatus}.`);
+        return { ...f, status: nextStatus };
+      }
+      return f;
+    }));
+  };
+
+  const addOfferBanner = (bannerData: Omit<OfferBanner, 'id'>) => {
+    const id = `ob_${Date.now()}`;
+    const banner: OfferBanner = { ...bannerData, id };
+    setOfferBanners(prev => [banner, ...prev]);
+    addToast('success', `Offer Banner "${banner.title}" created.`);
+  };
+
+  const updateOfferBanner = (id: string, updates: Partial<OfferBanner>) => {
+    setOfferBanners(prev => prev.map(b => b.id === id ? { ...b, ...updates } : b));
+    addToast('success', 'Offer banner updated.');
+  };
+
+  const deleteOfferBanner = (id: string) => {
+    setOfferBanners(prev => prev.filter(b => b.id !== id));
+    addToast('info', 'Offer banner deleted.');
+  };
+
+  const addCoupon = (couponData: Omit<Coupon, 'id' | 'timesUsed'>) => {
+    const id = `coup_${Date.now()}`;
+    const coupon: Coupon = { ...couponData, id, timesUsed: 0 };
+    setCoupons(prev => [coupon, ...prev]);
+    addToast('success', `Coupon "${coupon.code}" created.`);
+  };
+
+  const updateCoupon = (id: string, updates: Partial<Coupon>) => {
+    setCoupons(prev => prev.map(c => c.id === id ? { ...c, ...updates } : c));
+    addToast('success', 'Coupon updated.');
+  };
+
+  const deleteCoupon = (id: string) => {
+    setCoupons(prev => prev.filter(c => c.id !== id));
+    addToast('info', 'Coupon removed.');
+  };
+
+  const markNotificationAsRead = (id: string) => {
+    setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
+  };
+
+  const resetToDemoData = () => {
+    setMerchants(INITIAL_MERCHANTS);
+    setStores(INITIAL_STORES);
+    setBranches(INITIAL_BRANCHES);
+    setCategories(INITIAL_CATEGORIES);
+    setFlyers(INITIAL_FLYERS);
+    setOfferBanners(INITIAL_OFFER_BANNERS);
+    setCoupons(INITIAL_COUPONS);
+    setPayments(INITIAL_PAYMENTS);
+    setNotifications(INITIAL_NOTIFICATIONS);
+    setSettings(INITIAL_SETTINGS);
+    setConcernReports(INITIAL_CONCERN_REPORTS);
+    addToast('info', 'Reset all state back to initial demo data.');
+  };
+
+  const login = (selectedRole: UserRole, email: string, targetMerchantId?: string) => {
+    setRoleState(selectedRole);
+    if (selectedRole === 'merchant' && targetMerchantId) {
+      setActiveMerchantIdState(targetMerchantId);
+    }
+    const foundMerchant = selectedRole === 'merchant'
+      ? merchants.find(m => m.id === (targetMerchantId || activeMerchantId))
+      : undefined;
+
+    const user: AuthUser = {
+      name: selectedRole === 'super_admin' ? 'Alex Thorne' : (foundMerchant?.ownerName || 'Store Owner'),
+      email: email || (selectedRole === 'super_admin' ? 'admin@expensy.com' : (foundMerchant?.email || 'merchant@expensy.com')),
+      role: selectedRole,
+      merchantId: selectedRole === 'merchant' ? (targetMerchantId || activeMerchantId) : undefined
+    };
+
+    setCurrentUser(user);
+    setIsAuthenticated(true);
+    setActiveNavState('dashboard');
+    addToast('success', `Logged in successfully as ${selectedRole === 'super_admin' ? 'Super Admin' : foundMerchant?.businessName || 'Merchant'}`);
+  };
+
+  const logout = () => {
+    setIsAuthenticated(false);
+    setCurrentUser(null);
+    addToast('info', 'Signed out from session successfully.');
+  };
+
+  return (
+    <AppContext.Provider
+      value={{
+        isAuthenticated,
+        currentUser,
+        login,
+        logout,
+        role,
+        setRole,
+        activeMerchantId,
+        setActiveMerchantId,
+        activeMerchant,
+        activeNav,
+        setActiveNav,
+        plans,
+        merchants,
+        stores,
+        branches,
+        categories,
+        flyers,
+        offerBanners,
+        coupons,
+        payments,
+        notifications,
+        settings,
+        concernReports,
+        toasts,
+        addMerchant,
+        updateMerchant,
+        toggleMerchantStatus,
+        recordPayment,
+        addConcernReport,
+        updateConcernReportStatus,
+        updateSubscriptionPlan,
+        updateSubscriptionPackage,
+        updatePlatformSettings,
+        approveBranch,
+        rejectBranch,
+        addStore,
+        updateStore,
+        deleteStore,
+        addBranch,
+        updateBranch,
+        deleteBranch,
+        addCategory,
+        updateCategory,
+        deleteCategory,
+        addFlyer,
+        updateFlyer,
+        deleteFlyer,
+        toggleFlyerStatus,
+        addOfferBanner,
+        updateOfferBanner,
+        deleteOfferBanner,
+        addCoupon,
+        updateCoupon,
+        deleteCoupon,
+        addToast,
+        removeToast,
+        resetToDemoData,
+        markNotificationAsRead
+      }}
+    >
+      {children}
+    </AppContext.Provider>
+  );
+};
+
+export const useApp = () => {
+  const context = useContext(AppContext);
+  if (!context) {
+    throw new Error('useApp must be used within an AppProvider');
+  }
+  return context;
+};

@@ -1,0 +1,657 @@
+import React, { useState, useMemo } from 'react';
+import { useApp } from '../../context/AppContext';
+import { Category } from '../../types';
+import { Modal } from '../common/Modal';
+import {
+  Tags,
+  Plus,
+  Edit3,
+  Trash2,
+  Folder,
+  Sparkles,
+  Search,
+  Check,
+  ShoppingBag,
+  Apple,
+  Smartphone,
+  Shirt,
+  Utensils,
+  Tv,
+  Car,
+  Gift,
+  Home,
+  Heart,
+  Zap,
+  Tag,
+  Package,
+  Coffee,
+  Gem,
+  Layers,
+  FileText,
+  TrendingUp,
+  Copy,
+  ArrowUpDown,
+  Download
+} from 'lucide-react';
+
+const AVAILABLE_ICONS = [
+  { id: 'ShoppingBag', label: 'Shopping', icon: ShoppingBag },
+  { id: 'Apple', label: 'Fresh Food', icon: Apple },
+  { id: 'Smartphone', label: 'Electronics', icon: Smartphone },
+  { id: 'Shirt', label: 'Fashion', icon: Shirt },
+  { id: 'Utensils', label: 'Dining', icon: Utensils },
+  { id: 'Tv', label: 'Appliances', icon: Tv },
+  { id: 'Home', label: 'Home Living', icon: Home },
+  { id: 'Sparkles', label: 'Beauty', icon: Sparkles },
+  { id: 'Gift', label: 'Gifts & Toys', icon: Gift },
+  { id: 'Car', label: 'Automotive', icon: Car },
+  { id: 'Heart', label: 'Health', icon: Heart },
+  { id: 'Zap', label: 'Flash Deals', icon: Zap },
+  { id: 'Tag', label: 'Promotions', icon: Tag },
+  { id: 'Package', label: 'Bulk Packs', icon: Package },
+  { id: 'Coffee', label: 'Cafe & Drinks', icon: Coffee },
+  { id: 'Gem', label: 'Luxury', icon: Gem },
+];
+
+const COLOR_THEMES = [
+  { id: 'purple', name: 'Primary Blue', bg: 'bg-[#4285F4]', bgLight: 'bg-blue-50', text: 'text-[#4285F4]', border: 'border-blue-200', ring: 'ring-[#4285F4]', hex: '#4285F4' },
+  { id: 'indigo', name: 'Indigo', bg: 'bg-indigo-500', bgLight: 'bg-indigo-50', text: 'text-indigo-600', border: 'border-indigo-200', ring: 'ring-indigo-500', hex: '#6366f1' },
+  { id: 'emerald', name: 'Emerald', bg: 'bg-emerald-500', bgLight: 'bg-emerald-50', text: 'text-emerald-600', border: 'border-emerald-200', ring: 'ring-emerald-500', hex: '#10b981' },
+  { id: 'amber', name: 'Amber', bg: 'bg-amber-500', bgLight: 'bg-amber-50', text: 'text-amber-600', border: 'border-amber-200', ring: 'ring-amber-500', hex: '#f59e0b' },
+  { id: 'rose', name: 'Rose', bg: 'bg-rose-500', bgLight: 'bg-rose-50', text: 'text-rose-600', border: 'border-rose-200', ring: 'ring-rose-500', hex: '#f43f5e' },
+  { id: 'blue', name: 'Blue', bg: 'bg-blue-500', bgLight: 'bg-blue-50', text: 'text-blue-600', border: 'border-blue-200', ring: 'ring-blue-500', hex: '#3b82f6' },
+  { id: 'cyan', name: 'Cyan', bg: 'bg-cyan-500', bgLight: 'bg-cyan-50', text: 'text-cyan-600', border: 'border-cyan-200', ring: 'ring-cyan-500', hex: '#06b6d4' },
+  { id: 'orange', name: 'Orange', bg: 'bg-orange-500', bgLight: 'bg-orange-50', text: 'text-orange-600', border: 'border-orange-200', ring: 'ring-orange-500', hex: '#f97316' },
+];
+
+const PRESET_TEMPLATES = [
+  { name: 'Fresh Fruits & Vegetables', icon: 'Apple', color: 'emerald', description: 'Farm fresh produce, organic vegetables, and seasonal fruits' },
+  { name: 'Pantry & Daily Groceries', icon: 'ShoppingBag', color: 'amber', description: 'Cooking oils, grains, canned food, spices, and daily staples' },
+  { name: 'Electronics & Smart Gadgets', icon: 'Smartphone', color: 'indigo', description: 'Smartphones, laptops, home entertainment, and tech accessories' },
+  { name: 'Apparel & Fashion Wear', icon: 'Shirt', color: 'rose', description: 'Men, women & kids clothing, footwear, and accessories' },
+  { name: 'Home Appliances & Living', icon: 'Home', color: 'blue', description: 'Kitchen appliances, furniture, cookware, and home decor' },
+  { name: 'Beauty & Personal Care', icon: 'Sparkles', color: 'purple', description: 'Skincare, cosmetics, hair care, and wellness essentials' },
+];
+
+export const CategoriesManager: React.FC = () => {
+  const {
+    activeMerchant,
+    categories,
+    flyers,
+    addCategory,
+    updateCategory,
+    deleteCategory,
+    addToast
+  } = useApp();
+
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingCategory, setEditingCategory] = useState<Category | null>(null);
+
+  const [name, setName] = useState('');
+  const [icon, setIcon] = useState('ShoppingBag');
+  const [color, setColor] = useState('purple');
+  const [description, setDescription] = useState('');
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sortBy, setSortBy] = useState<'name' | 'flyers' | 'newest'>('flyers');
+
+  if (!activeMerchant) return null;
+
+  const myCategories = categories.filter(c => c.merchantId === activeMerchant.id);
+  const myFlyers = flyers.filter(f => f.merchantId === activeMerchant.id);
+
+  // Helper to map category flyers count
+  const getFlyersCount = (catId: string) => {
+    return myFlyers.filter(f => f.categoryId === catId).length;
+  };
+
+  // Filtered & Sorted categories
+  const filteredCategories = useMemo(() => {
+    return myCategories
+      .filter(c => {
+        const query = searchQuery.toLowerCase().trim();
+        if (!query) return true;
+        return c.name.toLowerCase().includes(query) || c.description.toLowerCase().includes(query);
+      })
+      .sort((a, b) => {
+        if (sortBy === 'name') return a.name.localeCompare(b.name);
+        if (sortBy === 'flyers') return getFlyersCount(b.id) - getFlyersCount(a.id);
+        return 0;
+      });
+  }, [myCategories, searchQuery, sortBy, myFlyers]);
+
+  // Overall category metrics
+  const totalFlyersAssigned = myFlyers.filter(f => f.categoryId && myCategories.some(c => c.id === f.categoryId)).length;
+  const coveragePercent = myFlyers.length > 0 ? Math.round((totalFlyersAssigned / myFlyers.length) * 100) : 0;
+  
+  const topCategory = myCategories.reduce<(Category & { count: number }) | null>((acc, curr) => {
+    const count = getFlyersCount(curr.id);
+    if (!acc || count > acc.count) {
+      return { ...curr, count };
+    }
+    return acc;
+  }, null);
+
+  const handleOpenAdd = () => {
+    setEditingCategory(null);
+    setName('');
+    setIcon('ShoppingBag');
+    setColor('purple');
+    setDescription('');
+    setIsModalOpen(true);
+  };
+
+  const handleOpenEdit = (c: Category) => {
+    setEditingCategory(c);
+    setName(c.name);
+    setIcon(c.icon || 'Folder');
+    setColor(c.color || 'purple');
+    setDescription(c.description);
+    setIsModalOpen(true);
+  };
+
+  const handleDuplicate = (c: Category) => {
+    addCategory({
+      merchantId: activeMerchant.id,
+      name: `${c.name} (Copy)`,
+      icon: c.icon || 'Folder',
+      color: c.color || 'purple',
+      description: c.description
+    });
+    addToast('success', `Duplicated category "${c.name}"`);
+  };
+
+  const handleImportPresets = () => {
+    let imported = 0;
+    PRESET_TEMPLATES.forEach(p => {
+      const exists = myCategories.some(c => c.name.toLowerCase() === p.name.toLowerCase());
+      if (!exists) {
+        addCategory({
+          merchantId: activeMerchant.id,
+          name: p.name,
+          icon: p.icon,
+          color: p.color,
+          description: p.description
+        });
+        imported++;
+      }
+    });
+    if (imported > 0) {
+      addToast('success', `Imported ${imported} preset categories into your catalog!`);
+    } else {
+      addToast('info', 'Preset categories already exist in your catalog.');
+    }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+
+    if (editingCategory) {
+      updateCategory(editingCategory.id, {
+        name: name.trim(),
+        icon,
+        color,
+        description: description.trim()
+      });
+      addToast('success', 'Category updated successfully');
+    } else {
+      addCategory({
+        merchantId: activeMerchant.id,
+        name: name.trim(),
+        icon,
+        color,
+        description: description.trim()
+      });
+      addToast('success', 'Category created successfully');
+    }
+
+    setIsModalOpen(false);
+  };
+
+  const renderIcon = (iconName: string, className = 'w-5 h-5') => {
+    const item = AVAILABLE_ICONS.find(i => i.id === iconName);
+    if (item) {
+      const IconComp = item.icon;
+      return <IconComp className={className} />;
+    }
+    return <Folder className={className} />;
+  };
+
+  const getColorTheme = (themeId?: string) => {
+    return COLOR_THEMES.find(t => t.id === themeId) || COLOR_THEMES[0];
+  };
+
+  return (
+    <div className="space-y-6 animate-in fade-in duration-300">
+      {/* Top Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <div className="p-2.5 bg-gradient-to-br from-[#4285F4] to-indigo-600 text-white rounded-2xl shadow-md">
+              <Tags className="w-6 h-6" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-2xl font-black text-slate-900 tracking-tight">
+                  Catalog Categories
+                </h1>
+                <span className="px-2.5 py-0.5 bg-blue-100 text-[#4285F4] font-extrabold text-xs rounded-full">
+                  {myCategories.length} Active
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 font-medium mt-0.5">
+                Organize promotional flyers into searchable shopping collections for mobile users
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={handleImportPresets}
+            className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 border border-slate-200"
+            title="Import popular retail category templates"
+          >
+            <Download className="w-4 h-4 text-slate-500" />
+            <span>Import Presets</span>
+          </button>
+
+          <button
+            id="btn-add-category-trigger"
+            onClick={handleOpenAdd}
+            className="px-4 py-2 bg-gradient-to-r from-[#4285F4] to-indigo-600 hover:from-[#3367D6] hover:to-indigo-700 text-white text-xs font-black rounded-xl transition-all shadow-md hover:shadow-lg flex items-center gap-2"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Create Category</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Overview Stat Cards - High Visibility UI */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* TOTAL CATEGORIES */}
+        <div className="p-4 bg-white rounded-3xl border border-slate-200/90 shadow-xs hover:shadow-md transition-all relative overflow-hidden flex items-center justify-between group">
+          <div className="w-1.5 h-full bg-blue-600 absolute left-0 top-0 bottom-0 rounded-l-3xl"></div>
+          <div className="space-y-1 pl-1">
+            <span className="text-[11px] font-black uppercase tracking-wider text-slate-400 block">
+              Total Categories
+            </span>
+            <div className="text-2xl lg:text-3xl font-black text-slate-900 leading-none">{myCategories.length}</div>
+            <p className="text-[10px] text-slate-500 font-bold pt-0.5">Catalog taxonomies</p>
+          </div>
+          <div className="p-3 bg-gradient-to-br from-blue-500 to-indigo-600 text-white rounded-2xl shadow-md shadow-blue-500/20 group-hover:scale-105 transition-transform shrink-0">
+            <Layers className="w-5 h-5" />
+          </div>
+        </div>
+
+        {/* CATEGORIZED FLYERS */}
+        <div className="p-4 bg-white rounded-3xl border border-slate-200/90 shadow-xs hover:shadow-md transition-all relative overflow-hidden flex items-center justify-between group">
+          <div className="w-1.5 h-full bg-indigo-600 absolute left-0 top-0 bottom-0 rounded-l-3xl"></div>
+          <div className="space-y-1 pl-1">
+            <span className="text-[11px] font-black uppercase tracking-wider text-slate-400 block">
+              Categorized Flyers
+            </span>
+            <div className="text-2xl lg:text-3xl font-black text-slate-900 leading-none">{totalFlyersAssigned}</div>
+            <p className="text-[10px] text-slate-500 font-bold pt-0.5">Out of {myFlyers.length} total flyers</p>
+          </div>
+          <div className="p-3 bg-gradient-to-br from-indigo-500 to-purple-600 text-white rounded-2xl shadow-md shadow-indigo-500/20 group-hover:scale-105 transition-transform shrink-0">
+            <FileText className="w-5 h-5" />
+          </div>
+        </div>
+
+        {/* TOP CATEGORY */}
+        <div className="p-4 bg-white rounded-3xl border border-slate-200/90 shadow-xs hover:shadow-md transition-all relative overflow-hidden flex items-center justify-between group">
+          <div className="w-1.5 h-full bg-amber-600 absolute left-0 top-0 bottom-0 rounded-l-3xl"></div>
+          <div className="space-y-1 pl-1 min-w-0 pr-2">
+            <span className="text-[11px] font-black uppercase tracking-wider text-slate-400 block">
+              Top Category
+            </span>
+            <div className="text-base lg:text-lg font-black text-slate-900 truncate">
+              {topCategory ? topCategory.name : 'N/A'}
+            </div>
+            <span className="inline-block text-[10px] font-extrabold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full shadow-2xs">
+              {topCategory ? `${topCategory.count} Active Flyers` : 'No flyers yet'}
+            </span>
+          </div>
+          <div className="p-3 bg-gradient-to-br from-amber-500 to-orange-600 text-white rounded-2xl shadow-md shadow-amber-500/20 group-hover:scale-105 transition-transform shrink-0">
+            <TrendingUp className="w-5 h-5" />
+          </div>
+        </div>
+
+        {/* CATALOG COVERAGE */}
+        <div className="p-4 bg-white rounded-3xl border border-slate-200/90 shadow-xs hover:shadow-md transition-all relative overflow-hidden flex items-center justify-between group">
+          <div className="w-1.5 h-full bg-emerald-600 absolute left-0 top-0 bottom-0 rounded-l-3xl"></div>
+          <div className="space-y-1.5 pl-1 w-full mr-3">
+            <span className="text-[11px] font-black uppercase tracking-wider text-slate-400 block">
+              In-Card Coverage
+            </span>
+            <div className="flex items-center gap-2">
+              <span className="text-2xl lg:text-3xl font-black text-emerald-600 leading-none tracking-tight">{coveragePercent}%</span>
+              <span className="text-[10px] font-extrabold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full shadow-2xs">
+                {coveragePercent >= 80 ? 'Optimal' : coveragePercent >= 50 ? 'Good' : 'Needs Review'}
+              </span>
+            </div>
+            {/* Progress bar for Coverage */}
+            <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden border border-slate-200/60">
+              <div 
+                className="bg-gradient-to-r from-emerald-500 to-teal-600 h-full rounded-full transition-all duration-500"
+                style={{ width: `${coveragePercent}%` }}
+              ></div>
+            </div>
+          </div>
+          <div className="p-3 bg-gradient-to-br from-emerald-500 to-teal-600 text-white rounded-2xl shadow-md shadow-emerald-500/20 group-hover:scale-105 transition-transform shrink-0">
+            <Sparkles className="w-5 h-5" />
+          </div>
+        </div>
+      </div>
+
+      {/* Filter and Search Toolbar */}
+      <div className="p-3 bg-white rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+        <div className="relative w-full sm:w-80">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            placeholder="Search category name or description..."
+            value={searchQuery}
+            onChange={e => setSearchQuery(e.target.value)}
+            className="w-full pl-9 pr-3 py-2 border border-slate-200 rounded-xl font-medium focus:ring-2 focus:ring-[#4285F4] focus:border-[#4285F4]"
+          />
+          {searchQuery && (
+            <button
+              onClick={() => setSearchQuery('')}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 font-bold"
+            >
+              ✕
+            </button>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
+          <div className="flex items-center gap-1.5 text-slate-500 font-bold">
+            <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
+            <span>Sort By:</span>
+          </div>
+          <select
+            value={sortBy}
+            onChange={e => setSortBy(e.target.value as any)}
+            className="px-3 py-1.5 border border-slate-200 rounded-xl font-bold text-slate-800 bg-white focus:ring-2 focus:ring-[#4285F4]"
+          >
+            <option value="flyers">Most Flyers First</option>
+            <option value="name">Category Name (A-Z)</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Categories Cards Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        {filteredCategories.length === 0 ? (
+          <div className="col-span-full p-12 text-center bg-white rounded-2xl border border-dashed border-slate-200">
+            <Tags className="w-12 h-12 text-slate-300 mx-auto mb-3" />
+            <h3 className="text-base font-bold text-slate-800">No categories found</h3>
+            <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1 mb-4">
+              {searchQuery ? `No category matching "${searchQuery}"` : 'Get started by creating your first category or import pre-made templates.'}
+            </p>
+            <div className="flex items-center justify-center gap-2">
+              <button
+                onClick={handleImportPresets}
+                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl"
+              >
+                Import Presets
+              </button>
+              <button
+                onClick={handleOpenAdd}
+                className="px-4 py-2 bg-[#4285F4] hover:bg-[#3367D6] text-white font-bold text-xs rounded-xl"
+              >
+                Create Category
+              </button>
+            </div>
+          </div>
+        ) : (
+          filteredCategories.map(c => {
+            const theme = getColorTheme(c.color);
+            const flyerCount = getFlyersCount(c.id);
+
+            return (
+              <div
+                key={c.id}
+                className="bg-white rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md transition-all flex flex-col justify-between overflow-hidden group"
+              >
+                <div>
+                  {/* Top Color Accent Header Bar */}
+                  <div className={`p-4 ${theme.bgLight} border-b ${theme.border} flex items-center justify-between`}>
+                    <div className="flex items-center gap-3">
+                      <div className={`p-2.5 bg-white text-slate-900 rounded-xl shadow-xs border ${theme.border}`}>
+                        {renderIcon(c.icon, `w-5 h-5 ${theme.text}`)}
+                      </div>
+                      <div>
+                        <h3 className="text-sm font-black text-slate-900 group-hover:text-[#4285F4] transition-colors">
+                          {c.name}
+                        </h3>
+                        <span className="text-[10px] text-slate-500 font-medium">
+                          ID: #{c.id}
+                        </span>
+                      </div>
+                    </div>
+
+                    <span className={`px-2.5 py-1 ${theme.bg} text-white font-extrabold text-[11px] rounded-full shadow-2xs`}>
+                      {flyerCount} {flyerCount === 1 ? 'Flyer' : 'Flyers'}
+                    </span>
+                  </div>
+
+                  {/* Body Content */}
+                  <div className="p-4 space-y-2">
+                    <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed font-normal min-h-[36px]">
+                      {c.description || 'No detailed category summary added yet.'}
+                    </p>
+
+                    <div className="pt-2 flex items-center justify-between text-[11px] font-bold text-slate-500">
+                      <span className="flex items-center gap-1 text-slate-400">
+                        <FileText className="w-3.5 h-3.5" />
+                        Linked Flyers:
+                      </span>
+                      <span className="text-slate-800 font-extrabold bg-slate-100 px-2 py-0.5 rounded-md">
+                        {flyerCount}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Footer Action Bar */}
+                <div className="px-4 py-3 bg-slate-50/80 border-t border-slate-100 flex items-center justify-between">
+                  <button
+                    type="button"
+                    onClick={() => handleDuplicate(c)}
+                    className="text-[11px] font-bold text-slate-500 hover:text-[#4285F4] flex items-center gap-1 transition-colors"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>Duplicate</span>
+                  </button>
+
+                  <div className="flex items-center gap-1">
+                    <button
+                      id={`btn-edit-cat-${c.id}`}
+                      onClick={() => handleOpenEdit(c)}
+                      className="p-1.5 text-slate-600 hover:text-[#4285F4] hover:bg-blue-50 rounded-lg transition-colors"
+                      title="Edit Category"
+                    >
+                      <Edit3 className="w-4 h-4" />
+                    </button>
+
+                    <button
+                      id={`btn-delete-cat-${c.id}`}
+                      onClick={() => {
+                        if (window.confirm(`Delete category "${c.name}"? Existing flyers will become uncategorized.`)) {
+                          deleteCategory(c.id);
+                          addToast('info', `Category "${c.name}" deleted.`);
+                        }
+                      }}
+                      className="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors"
+                      title="Delete Category"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Modal for Creating / Editing Category */}
+      {isModalOpen && (
+        <Modal
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          title={editingCategory ? 'Edit Catalog Category' : 'Create New Category'}
+          subtitle="Categories help mobile app users search, filter, and discover your deals"
+          maxWidth="lg"
+        >
+          <form onSubmit={handleSubmit} className="space-y-5 text-xs">
+            {/* Category Live Preview Box */}
+            <div className="p-3.5 bg-slate-900 rounded-2xl border border-slate-800 text-white shadow-md">
+              <div className="text-[10px] font-bold text-[#4285F4] uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5" />
+                Live Card Badge Preview
+              </div>
+
+              <div className="flex items-center justify-between p-3 bg-slate-800/80 rounded-xl border border-white/10">
+                <div className="flex items-center gap-3">
+                  <div className={`p-2.5 bg-white text-slate-900 rounded-xl shadow-xs`}>
+                    {renderIcon(icon, `w-5 h-5 ${getColorTheme(color).text}`)}
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-bold text-white">
+                      {name || 'Category Name Placeholder'}
+                    </h4>
+                    <p className="text-[11px] text-slate-400 line-clamp-1">
+                      {description || 'Category description will appear here...'}
+                    </p>
+                  </div>
+                </div>
+
+                <span className={`px-2.5 py-1 ${getColorTheme(color).bg} text-white font-extrabold text-[10px] rounded-full`}>
+                  3 Flyers
+                </span>
+              </div>
+            </div>
+
+            {/* Category Name */}
+            <div>
+              <label className="block font-bold text-slate-800 mb-1 flex items-center justify-between">
+                <span>Category Name <span className="text-rose-500">*</span></span>
+                <span className="text-[10px] text-slate-400 font-normal">Required</span>
+              </label>
+              <input
+                id="input-cat-name"
+                type="text"
+                required
+                placeholder="e.g. Fresh Fruits & Organic Vegetables"
+                value={name}
+                onChange={e => setName(e.target.value)}
+                className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl font-bold text-slate-900 text-xs focus:ring-2 focus:ring-[#4285F4] focus:border-[#4285F4]"
+              />
+            </div>
+
+            {/* Icon Picker Grid */}
+            <div>
+              <label className="block font-bold text-slate-800 mb-1.5 flex items-center justify-between">
+                <span>Select Category Icon</span>
+                <span className="text-[10px] text-[#4285F4] font-extrabold">Selected: {icon}</span>
+              </label>
+
+              <div className="grid grid-cols-4 sm:grid-cols-8 gap-2 p-3 bg-slate-50 rounded-xl border border-slate-200">
+                {AVAILABLE_ICONS.map(item => {
+                  const IconComp = item.icon;
+                  const isSelected = icon === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setIcon(item.id)}
+                      className={`p-2.5 rounded-xl flex flex-col items-center justify-center gap-1 transition-all ${
+                        isSelected
+                          ? 'bg-[#4285F4] text-white font-bold shadow-xs scale-105'
+                          : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200/80'
+                      }`}
+                      title={item.label}
+                    >
+                      <IconComp className="w-4 h-4" />
+                      <span className="text-[9px] truncate max-w-full">{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Color Accent Picker */}
+            <div>
+              <label className="block font-bold text-slate-800 mb-1.5">
+                Accent Theme Color
+              </label>
+
+              <div className="flex flex-wrap items-center gap-2.5 p-3 bg-slate-50 rounded-xl border border-slate-200">
+                {COLOR_THEMES.map(t => {
+                  const isSelected = color === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setColor(t.id)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
+                        isSelected
+                          ? `${t.bg} text-white shadow-xs scale-105`
+                          : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      <span className={`w-3 h-3 rounded-full ${t.bg} border border-white/50`} />
+                      <span>{t.name}</span>
+                      {isSelected && <Check className="w-3.5 h-3.5 text-white" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Description */}
+            <div>
+              <label className="block font-bold text-slate-800 mb-1">
+                Description & Summary
+              </label>
+              <textarea
+                id="textarea-cat-desc"
+                rows={3}
+                placeholder="Describe what deals or items fall under this category..."
+                value={description}
+                onChange={e => setDescription(e.target.value)}
+                className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-slate-800 leading-relaxed focus:ring-2 focus:ring-[#4285F4] focus:border-[#4285F4]"
+              />
+            </div>
+
+            {/* Modal Actions */}
+            <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                id="btn-cancel-cat-modal"
+                onClick={() => setIsModalOpen(false)}
+                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold transition-all"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                id="btn-save-cat-modal"
+                className="px-6 py-2.5 bg-gradient-to-r from-[#4285F4] to-indigo-600 hover:from-[#3367D6] hover:to-indigo-700 text-white rounded-xl font-black shadow-md hover:shadow-lg transition-all flex items-center gap-2"
+              >
+                <Sparkles className="w-4 h-4" />
+                <span>{editingCategory ? 'Save Changes' : 'Create Category'}</span>
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+    </div>
+  );
+};

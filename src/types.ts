@@ -1,0 +1,180 @@
+export interface AuthUser {
+  name: string;
+  email: string;
+  role: UserRole;
+  merchantId?: string;
+}
+
+export type UserRole = 'super_admin' | 'merchant';
+
+export type SubscriptionPlanTier = 'Starter' | 'Professional' | 'Enterprise';
+
+export type PaymentStatus = 'Paid' | 'Due' | 'Overdue' | 'Pending';
+
+export interface SubscriptionPlan {
+  id: string;
+  name: SubscriptionPlanTier;
+  pricePerMonth: number;
+  maxStores: number;
+  maxBranches: number;
+  maxFlyers: number;
+  features: string[];
+}
+
+export interface Merchant {
+  id: string;
+  businessName: string;
+  ownerName: string;
+  email: string;
+  phone: string;
+  secondaryPhone?: string;
+  licenseNumber?: string;
+  licenseDocument?: string;
+  currency?: string;
+  logo: string;
+  status: 'active' | 'inactive' | 'suspended';
+  subscriptionPlan: SubscriptionPlanTier;
+  subscriptionStart: string; // YYYY-MM-DD
+  subscriptionEnd: string;   // YYYY-MM-DD
+  paidAmount: number;
+  dueAmount: number;
+  paymentStatus: PaymentStatus;
+  createdAt: string;
+  username?: string;
+  password?: string;
+}
+
+export interface Store {
+  id: string;
+  merchantId: string;
+  name: string;
+  logo: string;
+  category: string;
+  description: string;
+  status: 'active' | 'inactive';
+  createdAt: string;
+}
+
+export interface Branch {
+  id: string;
+  storeId: string;
+  merchantId: string;
+  name: string;
+  category?: string;
+  address: string;
+  city: string;
+  phone: string;
+  managerName: string;
+  operatingHours: string;
+  status: 'active' | 'inactive' | 'pending_approval' | 'rejected';
+  approvalStatus?: 'pending' | 'approved' | 'rejected';
+  rejectionReason?: string;
+  requestedAt?: string;
+}
+
+export interface Category {
+  id: string;
+  merchantId: string;
+  name: string;
+  icon: string;
+  description: string;
+  color?: string;
+}
+
+export interface Flyer {
+  id: string;
+  merchantId: string;
+  storeId: string;
+  branchIds: string[]; // Can be assigned to specific or all branches
+  title: string;
+  image: string;
+  categoryId: string;
+  offerDetails: string;
+  discountPercentage: number;
+  couponCode?: string;
+  startDate: string;
+  expiryDate: string;
+  status: 'published' | 'draft' | 'deactivated' | 'expired';
+  viewsCount: number;
+  sharesCount: number;
+  createdAt: string;
+}
+
+export interface OfferBanner {
+  id: string;
+  merchantId: string;
+  storeId: string;
+  title: string;
+  subtitle: string;
+  imageUrl: string;
+  targetFlyerId?: string;
+  priority: number;
+  status: 'active' | 'inactive';
+  startDate: string;
+  expiryDate: string;
+}
+
+export interface Coupon {
+  id: string;
+  merchantId: string;
+  code: string;
+  title: string;
+  discountType: 'percentage' | 'fixed';
+  discountValue: number;
+  minPurchaseAmount: number;
+  maxDiscountAmount?: number;
+  validFrom: string;
+  validUntil: string;
+  usageLimit: number;
+  timesUsed: number;
+  branchIds: string[];
+  status: 'active' | 'expired' | 'disabled';
+}
+
+export interface PaymentRecord {
+  id: string;
+  merchantId: string;
+  merchantName: string;
+  branchId?: string;
+  branchName?: string;
+  amount: number;
+  paymentDate: string;
+  paymentMethod: 'Bank Transfer' | 'Credit Card' | 'Stripe' | 'Cash' | 'PayPal';
+  invoiceNumber: string;
+  status: 'Completed' | 'Pending' | 'Failed';
+  notes?: string;
+}
+
+export interface AppNotification {
+  id: string;
+  title: string;
+  message: string;
+  timestamp: string;
+  type: 'info' | 'warning' | 'success' | 'alert';
+  read: boolean;
+  roleTarget: UserRole;
+  merchantId?: string;
+}
+
+export interface ConcernReport {
+  id: string;
+  merchantId: string;
+  merchantName: string;
+  branchId: string;
+  branchName: string;
+  title: string;
+  description: string;
+  reportedDate: string;
+  category: 'Billing' | 'Technical' | 'Integration' | 'Other';
+  status: 'Open' | 'In Progress' | 'Resolved';
+  priority: 'Low' | 'Medium' | 'High';
+}
+
+export interface PlatformSettings {
+  appName: string;
+  currencySymbol: string;
+  taxPercentage: number;
+  supportEmail: string;
+  allowMerchantSelfRegistration: boolean;
+  autoExpiryNotifications: boolean;
+}
