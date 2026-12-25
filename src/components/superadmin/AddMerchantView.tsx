@@ -25,6 +25,7 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { CURRENCIES } from '../../data/currencies';
+import { COUNTRIES } from '../../data/countries';
 
 export const AddMerchantView: React.FC = () => {
   const { addMerchant, plans, setActiveNav, addToast } = useApp();
@@ -34,6 +35,7 @@ export const AddMerchantView: React.FC = () => {
   const [email, setEmail] = useState('');
   const [phone1, setPhone1] = useState('');
   const [phone2, setPhone2] = useState('');
+  const [country, setCountry] = useState('United Arab Emirates');
   const [licenseNumber, setLicenseNumber] = useState('');
   const [currency, setCurrency] = useState('USD');
   const [username, setUsername] = useState('');
@@ -119,6 +121,7 @@ export const AddMerchantView: React.FC = () => {
       email,
       phone: phone1,
       secondaryPhone: phone2,
+      country,
       licenseNumber,
       licenseDocument: licenseFile ? licenseFile.name : undefined,
       currency,
@@ -222,6 +225,51 @@ export const AddMerchantView: React.FC = () => {
                   onChange={e => setEmail(e.target.value)}
                   className="w-full pl-4 pr-4 py-3 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#1E62EC] focus:border-transparent focus:outline-none font-medium text-slate-800 placeholder:text-slate-400"
                 />
+              </div>
+            </div>
+
+            {/* Select Country */}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                Country / Region <span className="text-rose-500">*</span>
+              </label>
+              <div className="relative">
+                <select
+                  id="select-country"
+                  value={country}
+                  onChange={e => setCountry(e.target.value)}
+                  className="w-full pl-4 pr-10 py-3 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#1E62EC] focus:border-transparent focus:outline-none bg-white appearance-none font-bold text-slate-800"
+                >
+                  <optgroup label="Middle East">
+                    {COUNTRIES.filter(c => c.region === 'Middle East').map(c => (
+                      <option key={c.code} value={c.name}>
+                        {c.flag} {c.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="North America">
+                    {COUNTRIES.filter(c => c.region === 'North America').map(c => (
+                      <option key={c.code} value={c.name}>
+                        {c.flag} {c.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Europe">
+                    {COUNTRIES.filter(c => c.region === 'Europe').map(c => (
+                      <option key={c.code} value={c.name}>
+                        {c.flag} {c.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Asia & Other">
+                    {COUNTRIES.filter(c => c.region === 'Asia & Other').map(c => (
+                      <option key={c.code} value={c.name}>
+                        {c.flag} {c.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                </select>
+                <ChevronDown className="w-4 h-4 text-slate-400 absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>
             </div>
 

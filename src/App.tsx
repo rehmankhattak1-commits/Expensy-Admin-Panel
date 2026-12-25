@@ -15,6 +15,7 @@ import { LoginPage } from './components/auth/LoginPage';
 import { SuperAdminDashboard } from './components/superadmin/SuperAdminDashboard';
 import { AddMerchantView } from './components/superadmin/AddMerchantView';
 import { MerchantsList } from './components/superadmin/MerchantsList';
+import { AppBannersManager } from './components/superadmin/AppBannersManager';
 import { SubscriptionsManager } from './components/superadmin/SubscriptionsManager';
 import { PaymentsAndDues } from './components/superadmin/PaymentsAndDues';
 import { SuperAdminReports } from './components/superadmin/SuperAdminReports';
@@ -53,6 +54,11 @@ const MainContent: React.FC = () => {
         return <AddMerchantView />;
       case 'merchants':
         return <MerchantsList />;
+      case 'categories':
+        return <CategoriesManager />;
+      case 'app-banners':
+      case 'offers':
+        return <AppBannersManager />;
       case 'subscriptions':
         return <SubscriptionsManager />;
       case 'payments':
@@ -76,10 +82,6 @@ const MainContent: React.FC = () => {
         return <BranchesManager />;
       case 'flyers':
         return <FlyersManager />;
-      case 'categories':
-        return <CategoriesManager />;
-      case 'offers':
-        return <OfferBannersManager />;
       case 'coupons':
         return <CouponsManager />;
       case 'subscription':

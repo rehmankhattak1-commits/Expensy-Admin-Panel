@@ -75,6 +75,8 @@ const PRESET_TEMPLATES = [
 
 export const CategoriesManager: React.FC = () => {
   const {
+    role,
+    merchants,
     activeMerchant,
     categories,
     flyers,
@@ -91,14 +93,29 @@ export const CategoriesManager: React.FC = () => {
   const [icon, setIcon] = useState('ShoppingBag');
   const [color, setColor] = useState('purple');
   const [description, setDescription] = useState('');
+  const [targetMerchantId, setTargetMerchantId] = useState<string>('');
 
+  const [selectedMerchantFilter, setSelectedMerchantFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<'name' | 'flyers' | 'newest'>('flyers');
 
-  if (!activeMerchant) return null;
+  const effectiveMerchantId = activeMerchant?.id || merchants[0]?.id || 'mer_1';
 
-  const myCategories = categories.filter(c => c.merchantId === activeMerchant.id);
-  const myFlyers = flyers.filter(f => f.merchantId === activeMerchant.id);
+  const myCategories = useMemo(() => {
+    if (role === 'super_admin') {
+      if (selectedMerchantFilter === 'all') return categories;
+      return categories.filter(c => c.merchantId === selectedMerchantFilter);
+    }
+    return categories.filter(c => c.merchantId === effectiveMerchantId);
+  }, [role, categories, selectedMerchantFilter, effectiveMerchantId]);
+
+  const myFlyers = useMemo(() => {
+    if (role === 'super_admin') {
+      if (selectedMerchantFilter === 'all') return flyers;
+      return flyers.filter(f => f.merchantId === selectedMerchantFilter);
+    }
+    return flyers.filter(f => f.merchantId === effectiveMerchantId);
+  }, [role, flyers, selectedMerchantFilter, effectiveMerchantId]);
 
   // Helper to map category flyers count
   const getFlyersCount = (catId: string) => {
@@ -138,6 +155,7 @@ export const CategoriesManager: React.FC = () => {
     setIcon('ShoppingBag');
     setColor('purple');
     setDescription('');
+    setTargetMerchantId(selectedMerchantFilter !== 'all' ? selectedMerchantFilter : effectiveMerchantId);
     setIsModalOpen(true);
   };
 
@@ -147,12 +165,13 @@ export const CategoriesManager: React.FC = () => {
     setIcon(c.icon || 'Folder');
     setColor(c.color || 'purple');
     setDescription(c.description);
+    setTargetMerchantId(c.merchantId || effectiveMerchantId);
     setIsModalOpen(true);
   };
 
   const handleDuplicate = (c: Category) => {
     addCategory({
-      merchantId: activeMerchant.id,
+      merchantId: c.merchantId || effectiveMerchantId,
       name: `${c.name} (Copy)`,
       icon: c.icon || 'Folder',
       color: c.color || 'purple',
@@ -163,11 +182,12 @@ export const CategoriesManager: React.FC = () => {
 
   const handleImportPresets = () => {
     let imported = 0;
+    const mId = selectedMerchantFilter !== 'all' ? selectedMerchantFilter : effectiveMerchantId;
     PRESET_TEMPLATES.forEach(p => {
       const exists = myCategories.some(c => c.name.toLowerCase() === p.name.toLowerCase());
       if (!exists) {
         addCategory({
-          merchantId: activeMerchant.id,
+          merchantId: mId,
           name: p.name,
           icon: p.icon,
           color: p.color,
@@ -177,9 +197,9 @@ export const CategoriesManager: React.FC = () => {
       }
     });
     if (imported > 0) {
-      addToast('success', `Imported ${imported} preset categories into your catalog!`);
+      addToast('success', `Imported ${imported} preset categories into catalog!`);
     } else {
-      addToast('info', 'Preset categories already exist in your catalog.');
+      addToast('info', 'Preset categories already exist in catalog.');
     }
   };
 
@@ -187,17 +207,20 @@ export const CategoriesManager: React.FC = () => {
     e.preventDefault();
     if (!name.trim()) return;
 
+    const mId = targetMerchantId || effectiveMerchantId;
+
     if (editingCategory) {
       updateCategory(editingCategory.id, {
         name: name.trim(),
         icon,
         color,
-        description: description.trim()
+        description: description.trim(),
+        merchantId: mId
       });
       addToast('success', 'Category updated successfully');
     } else {
       addCategory({
-        merchantId: activeMerchant.id,
+        merchantId: mId,
         name: name.trim(),
         icon,
         color,
@@ -349,22 +372,42 @@ export const CategoriesManager: React.FC = () => {
 
       {/* Filter and Search Toolbar */}
       <div className="p-3 bg-white rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
-        <div className="relative w-full sm:w-80">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            placeholder="Search category name or description..."
-            value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 border border-slate-200 rounded-xl font-medium focus:ring-2 focus:ring-[#4285F4] focus:border-[#4285F4]"
-          />
-          {searchQuery && (
-            <button
-              onClick={() => setSearchQuery('')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 font-bold"
-            >
-              ✕
-            </button>
+        <div className="flex flex-col sm:flex-row items-center gap-2.5 w-full sm:w-auto">
+          <div className="relative w-full sm:w-72">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder="Search category name or description..."
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              className="w-full pl-9 pr-3 py-2 border border-slate-200 rounded-xl font-medium focus:ring-2 focus:ring-[#4285F4] focus:border-[#4285F4]"
+            />
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 font-bold"
+              >
+                ✕
+              </button>
+            )}
+          </div>
+
+          {role === 'super_admin' && (
+            <div className="flex items-center gap-1.5 w-full sm:w-auto">
+              <span className="text-slate-500 font-bold text-[11px] whitespace-nowrap">Merchant:</span>
+              <select
+                value={selectedMerchantFilter}
+                onChange={e => setSelectedMerchantFilter(e.target.value)}
+                className="w-full sm:w-auto px-3 py-2 border border-slate-200 rounded-xl font-bold text-slate-800 bg-white focus:ring-2 focus:ring-[#4285F4]"
+              >
+                <option value="all">All Merchants ({categories.length})</option>
+                {merchants.map(m => (
+                  <option key={m.id} value={m.id}>
+                    {m.businessName}
+                  </option>
+                ))}
+              </select>
+            </div>
           )}
         </div>
 
@@ -537,6 +580,28 @@ export const CategoriesManager: React.FC = () => {
                 </span>
               </div>
             </div>
+
+            {/* Target Merchant for Super Admin */}
+            {role === 'super_admin' && (
+              <div>
+                <label className="block font-bold text-slate-800 mb-1 flex items-center justify-between">
+                  <span>Merchant Catalog Owner <span className="text-rose-500">*</span></span>
+                  <span className="text-[10px] text-slate-400 font-normal">Super Admin Control</span>
+                </label>
+                <select
+                  id="select-cat-merchant"
+                  value={targetMerchantId}
+                  onChange={e => setTargetMerchantId(e.target.value)}
+                  className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl font-bold text-slate-900 text-xs focus:ring-2 focus:ring-[#4285F4] focus:border-[#4285F4]"
+                >
+                  {merchants.map(m => (
+                    <option key={m.id} value={m.id}>
+                      {m.businessName} ({m.email})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             {/* Category Name */}
             <div>

@@ -243,7 +243,14 @@ export const MerchantsList: React.FC = () => {
                           </div>
                         </td>
                         <td className="p-3.5 text-slate-600 space-y-0.5">
-                          <div className="font-medium text-slate-800">{m.ownerName}</div>
+                          <div className="font-medium text-slate-800 flex items-center justify-between gap-1">
+                            <span>{m.ownerName}</span>
+                            {m.country && (
+                              <span className="px-1.5 py-0.5 bg-slate-100 text-slate-600 text-[10px] font-bold rounded">
+                                🌍 {m.country}
+                              </span>
+                            )}
+                          </div>
                           <div className="text-[10px] text-slate-400 flex items-center gap-1">
                             <Mail className="w-3 h-3 text-[#4285F4]" />
                             {m.email}
@@ -562,11 +569,18 @@ export const MerchantsList: React.FC = () => {
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between">
                   <h3 className="text-base font-bold text-slate-900">{selectedMerchant.businessName}</h3>
-                  {selectedMerchant.currency && (
-                    <span className="px-2 py-0.5 bg-blue-100 text-[#4285F4] text-[10px] font-bold rounded-md">
-                      Currency: {selectedMerchant.currency}
-                    </span>
-                  )}
+                  <div className="flex items-center gap-1.5">
+                    {selectedMerchant.country && (
+                      <span className="px-2 py-0.5 bg-purple-100 text-purple-700 text-[10px] font-bold rounded-md flex items-center gap-1">
+                        🌍 {selectedMerchant.country}
+                      </span>
+                    )}
+                    {selectedMerchant.currency && (
+                      <span className="px-2 py-0.5 bg-blue-100 text-[#4285F4] text-[10px] font-bold rounded-md">
+                        Currency: {selectedMerchant.currency}
+                      </span>
+                    )}
+                  </div>
                 </div>
                 <p className="text-xs text-slate-600">Owner: {selectedMerchant.ownerName}</p>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-[11px] text-slate-500">

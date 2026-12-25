@@ -341,7 +341,7 @@ export const PaymentsAndDues: React.FC = () => {
       </div>
 
       {/* Dynamic Metric Cards based on Filters */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="p-4 bg-emerald-50/60 rounded-2xl border border-emerald-200 shadow-xs flex items-center justify-between">
           <div>
             <span className="text-[10px] font-extrabold text-emerald-800 uppercase tracking-wider">Context Collected Payments</span>
@@ -365,21 +365,6 @@ export const PaymentsAndDues: React.FC = () => {
           </div>
           <div className="p-2.5 bg-amber-600 text-white rounded-xl shadow-xs">
             <Receipt className="w-5 h-5" />
-          </div>
-        </div>
-
-        <div className="p-4 bg-purple-50/60 rounded-2xl border border-purple-200 shadow-xs flex items-center justify-between">
-          <div>
-            <span className="text-[10px] font-extrabold text-purple-800 uppercase tracking-wider">Active Concern Incidents</span>
-            <div className="text-xl font-black text-purple-950 mt-0.5">
-              {filteredConcernReports.filter(r => r.status !== 'Resolved').length} Active
-            </div>
-            <p className="text-[10px] text-purple-700 mt-1 font-medium">
-              {filteredConcernReports.length} total tickets logged
-            </p>
-          </div>
-          <div className="p-2.5 bg-purple-600 text-white rounded-xl shadow-xs">
-            <ShieldAlert className="w-5 h-5" />
           </div>
         </div>
       </div>
@@ -418,17 +403,6 @@ export const PaymentsAndDues: React.FC = () => {
         >
           <Activity className="w-4 h-4" />
           Account Ledger Log
-        </button>
-        <button
-          onClick={() => setActiveSubTab('concerns')}
-          className={`px-4 py-2 border-b-2 font-extrabold text-xs tracking-wider uppercase transition-all flex items-center gap-2 whitespace-nowrap ${
-            activeSubTab === 'concerns'
-              ? 'border-[#1E62EC] text-[#1E62EC]'
-              : 'border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300'
-          }`}
-        >
-          <ShieldAlert className="w-4 h-4" />
-          Concern Reports
         </button>
       </div>
 
@@ -649,126 +623,6 @@ export const PaymentsAndDues: React.FC = () => {
                         </td>
                         <td className="p-4 text-right font-extrabold text-emerald-600 text-xs">
                           {entry.type === 'credit' ? `+$${entry.amount}` : '—'}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 4: Concern Reports (Detailed ticket logging for branch-level issues) */}
-        {activeSubTab === 'concerns' && (
-          <div>
-            <div className="p-4 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between">
-              <div>
-                <h3 className="text-xs font-extrabold uppercase text-[#1E3A8A] tracking-wider">
-                  Technical & Billing Concern Reports Mapped to: {activeMerchant?.businessName}
-                </h3>
-                <p className="text-[10px] text-slate-400 font-medium mt-0.5">
-                  Showing branch-level incidents and reported supermarket group conflicts.
-                </p>
-              </div>
-              <button
-                id="btn-report-new-concern"
-                onClick={() => {
-                  if (availableBranches.length === 0) {
-                    addToast('error', 'This brand must have at least one branch to log a branch-level concern.');
-                    return;
-                  }
-                  setConcernBranchId(availableBranches[0]?.id || '');
-                  setIsConcernModalOpen(true);
-                }}
-                className="px-2.5 py-1.5 bg-purple-100 text-purple-950 font-bold hover:bg-purple-200 rounded-lg text-[11px] flex items-center gap-1 transition-colors"
-              >
-                <Plus className="w-3.5 h-3.5 text-purple-700" />
-                Report Incident
-              </button>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="border-b border-slate-100 bg-slate-50/20 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-                    <th className="p-4">Report Details</th>
-                    <th className="p-4">Supermarket Brand</th>
-                    <th className="p-4">Branch Name</th>
-                    <th className="p-4">Category</th>
-                    <th className="p-4">Priority</th>
-                    <th className="p-4">Status</th>
-                    <th className="p-4 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {filteredConcernReports.length === 0 ? (
-                    <tr>
-                      <td colSpan={7} className="p-8 text-center text-slate-400 font-medium">
-                        No active concern reports filed for this filter context.
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredConcernReports.map(report => (
-                      <tr key={report.id} className="hover:bg-purple-50/5 transition-colors font-medium">
-                        <td className="p-4 space-y-1 max-w-sm">
-                          <div className="font-bold text-slate-800">{report.title}</div>
-                          <div className="text-[10px] text-slate-500 leading-relaxed font-normal">{report.description}</div>
-                          <div className="text-[9px] text-slate-400 font-mono">ID: {report.id} • Filed: {report.reportedDate}</div>
-                        </td>
-                        <td className="p-4 text-slate-800 font-bold">
-                          {report.merchantName}
-                        </td>
-                        <td className="p-4 font-semibold text-slate-700 flex items-center gap-1">
-                          <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                          {report.branchName}
-                        </td>
-                        <td className="p-4 text-slate-600">
-                          <span className="px-2 py-0.5 bg-slate-100 rounded text-[10px] font-semibold border border-slate-200">
-                            {report.category}
-                          </span>
-                        </td>
-                        <td className="p-4">
-                          <span className={`px-2 py-0.5 rounded text-[9px] uppercase font-black border ${
-                            report.priority === 'High' 
-                              ? 'bg-rose-50 text-rose-700 border-rose-100' 
-                              : report.priority === 'Medium'
-                              ? 'bg-amber-50 text-amber-700 border-amber-100'
-                              : 'bg-slate-50 text-slate-700 border-slate-100'
-                          }`}>
-                            {report.priority}
-                          </span>
-                        </td>
-                        <td className="p-4">
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                            report.status === 'Resolved'
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : report.status === 'In Progress'
-                              ? 'bg-blue-100 text-[#1E62EC]'
-                              : 'bg-amber-100 text-amber-800'
-                          }`}>
-                            {report.status}
-                          </span>
-                        </td>
-                        <td className="p-4 text-right space-x-1.5">
-                          {report.status !== 'Resolved' && (
-                            <button
-                              id={`btn-resolve-concern-${report.id}`}
-                              onClick={() => updateConcernReportStatus(report.id, 'Resolved')}
-                              className="px-2.5 py-1 bg-emerald-100 hover:bg-emerald-200 text-emerald-900 rounded-lg text-[10px] font-bold transition-all"
-                            >
-                              Resolve
-                            </button>
-                          )}
-                          {report.status === 'Open' && (
-                            <button
-                              id={`btn-progress-concern-${report.id}`}
-                              onClick={() => updateConcernReportStatus(report.id, 'In Progress')}
-                              className="px-2.5 py-1 bg-blue-100 hover:bg-blue-200 text-blue-900 rounded-lg text-[10px] font-bold transition-all"
-                            >
-                              Under Review
-                            </button>
-                          )}
                         </td>
                       </tr>
                     ))

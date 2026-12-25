@@ -58,6 +58,7 @@ export const INITIAL_MERCHANTS: Merchant[] = [
     paidAmount: 3588,
     dueAmount: 0,
     paymentStatus: 'Paid',
+    country: 'United Arab Emirates',
     createdAt: '2025-11-15',
     username: 'hyperstar',
     password: 'merchant123'
@@ -76,6 +77,7 @@ export const INITIAL_MERCHANTS: Merchant[] = [
     paidAmount: 774,
     dueAmount: 129,
     paymentStatus: 'Due',
+    country: 'United States',
     createdAt: '2026-01-10',
     username: 'urbanstyle',
     password: 'merchant123'
@@ -94,6 +96,7 @@ export const INITIAL_MERCHANTS: Merchant[] = [
     paidAmount: 147,
     dueAmount: 98,
     paymentStatus: 'Overdue',
+    country: 'United Kingdom',
     createdAt: '2026-02-20',
     username: 'freshbites',
     password: 'merchant123'
@@ -109,7 +112,8 @@ export const INITIAL_STORES: Store[] = [
     category: 'Hypermarket & Grocery',
     description: 'Premier hypermarket offering fresh produce, daily essentials, and household electronics.',
     status: 'active',
-    createdAt: '2025-11-20'
+    createdAt: '2025-11-20',
+    country: 'United Arab Emirates'
   },
   {
     id: 'st_2',
@@ -119,7 +123,8 @@ export const INITIAL_STORES: Store[] = [
     category: 'Consumer Electronics',
     description: 'Your destination for latest smartphones, laptops, audio gadgets, and smart home tech.',
     status: 'active',
-    createdAt: '2025-12-05'
+    createdAt: '2025-12-05',
+    country: 'United Arab Emirates'
   },
   {
     id: 'st_3',
@@ -129,7 +134,8 @@ export const INITIAL_STORES: Store[] = [
     category: 'Fashion & Apparel',
     description: 'Contemporary streetwear, formal fashion, and seasonal accessory collections.',
     status: 'active',
-    createdAt: '2026-01-12'
+    createdAt: '2026-01-12',
+    country: 'United States'
   },
   {
     id: 'st_4',
@@ -139,7 +145,8 @@ export const INITIAL_STORES: Store[] = [
     category: 'Organic Groceries',
     description: '100% organic farm-fresh veggies, artisan bakery items, and cold-pressed juices.',
     status: 'active',
-    createdAt: '2026-02-22'
+    createdAt: '2026-02-22',
+    country: 'United Kingdom'
   }
 ];
 

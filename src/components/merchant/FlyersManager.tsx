@@ -348,19 +348,7 @@ export const FlyersManager: React.FC = () => {
 
       {/* Filters & Tabs */}
       <div className="flex flex-col md:flex-row items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-xs">
-        <div className="relative w-full md:w-80">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input
-            id="input-search-flyers"
-            type="text"
-            placeholder="Search flyers by title or offer details..."
-            value={searchTerm}
-            onChange={e => setSearchTerm(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#4285F4] focus:outline-none"
-          />
-        </div>
-
-        <div className="flex items-center gap-1.5 overflow-x-auto w-full md:w-auto">
+        <div className="flex items-center gap-1.5 overflow-x-auto w-full">
           {['all', 'published', 'draft', 'deactivated', 'expired'].map(tab => (
             <button
               key={tab}

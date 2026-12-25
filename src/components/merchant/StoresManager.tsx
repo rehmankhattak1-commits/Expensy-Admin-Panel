@@ -3,7 +3,8 @@ import { useApp } from '../../context/AppContext';
 import { Store as StoreType } from '../../types';
 import { StatusBadge } from '../common/StatusBadge';
 import { Modal } from '../common/Modal';
-import { Store, Plus, Edit3, Trash2, GitBranch, FileText } from 'lucide-react';
+import { Store, Plus, Edit3, Trash2, GitBranch, FileText, Globe } from 'lucide-react';
+import { COUNTRIES } from '../../data/countries';
 
 export const StoresManager: React.FC = () => {
   const {
@@ -23,6 +24,7 @@ export const StoresManager: React.FC = () => {
   const [name, setName] = useState('');
   const [logo, setLogo] = useState('https://images.unsplash.com/photo-1578916171728-46686eac8d58?auto=format&fit=crop&w=200&q=80');
   const [category, setCategory] = useState('Hypermarket & Grocery');
+  const [country, setCountry] = useState(activeMerchant?.country || 'United Arab Emirates');
   const [description, setDescription] = useState('');
 
   if (!activeMerchant) return null;
@@ -34,6 +36,7 @@ export const StoresManager: React.FC = () => {
     setName('');
     setLogo('https://images.unsplash.com/photo-1578916171728-46686eac8d58?auto=format&fit=crop&w=200&q=80');
     setCategory('Hypermarket & Grocery');
+    setCountry(activeMerchant?.country || 'United Arab Emirates');
     setDescription('');
     setIsModalOpen(true);
   };
@@ -43,6 +46,7 @@ export const StoresManager: React.FC = () => {
     setName(s.name);
     setLogo(s.logo);
     setCategory(s.category);
+    setCountry(s.country || activeMerchant?.country || 'United Arab Emirates');
     setDescription(s.description);
     setIsModalOpen(true);
   };
@@ -56,6 +60,7 @@ export const StoresManager: React.FC = () => {
         name,
         logo,
         category,
+        country,
         description
       });
     } else {
@@ -64,6 +69,7 @@ export const StoresManager: React.FC = () => {
         name,
         logo,
         category,
+        country,
         description,
         status: 'active'
       });
@@ -123,9 +129,16 @@ export const StoresManager: React.FC = () => {
                       <img src={s.logo} alt={s.name} className="w-11 h-11 rounded-2xl object-cover border border-slate-200/80 shadow-2xs shrink-0 group-hover:scale-105 transition-transform" />
                       <div className="min-w-0">
                         <h3 className="text-sm font-black text-slate-900 truncate">{s.name}</h3>
-                        <span className="inline-block text-[10px] font-extrabold text-[#4285F4] bg-blue-50 border border-blue-200/80 px-2 py-0.5 rounded-full mt-0.5">
-                          {s.category}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1 mt-0.5">
+                          <span className="inline-block text-[10px] font-extrabold text-[#4285F4] bg-blue-50 border border-blue-200/80 px-2 py-0.5 rounded-full">
+                            {s.category}
+                          </span>
+                          {s.country && (
+                            <span className="inline-block text-[10px] font-bold text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-full">
+                              🌍 {s.country}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
                     <StatusBadge status={s.status} size="sm" />
@@ -210,6 +223,45 @@ export const StoresManager: React.FC = () => {
                 onChange={e => setCategory(e.target.value)}
                 className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-semibold"
               />
+            </div>
+
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Country / Region *</label>
+              <select
+                id="select-store-country"
+                value={country}
+                onChange={e => setCountry(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-semibold bg-white text-slate-800 focus:ring-2 focus:ring-[#4285F4]"
+              >
+                <optgroup label="Middle East">
+                  {COUNTRIES.filter(c => c.region === 'Middle East').map(c => (
+                    <option key={c.code} value={c.name}>
+                      {c.flag} {c.name}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="North America">
+                  {COUNTRIES.filter(c => c.region === 'North America').map(c => (
+                    <option key={c.code} value={c.name}>
+                      {c.flag} {c.name}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Europe">
+                  {COUNTRIES.filter(c => c.region === 'Europe').map(c => (
+                    <option key={c.code} value={c.name}>
+                      {c.flag} {c.name}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Asia & Other">
+                  {COUNTRIES.filter(c => c.region === 'Asia & Other').map(c => (
+                    <option key={c.code} value={c.name}>
+                      {c.flag} {c.name}
+                    </option>
+                  ))}
+                </optgroup>
+              </select>
             </div>
 
             <div>

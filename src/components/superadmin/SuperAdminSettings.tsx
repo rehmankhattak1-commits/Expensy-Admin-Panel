@@ -7,9 +7,7 @@ export const SuperAdminSettings: React.FC = () => {
 
   const [appName, setAppName] = useState(settings.appName);
   const [currencySymbol, setCurrencySymbol] = useState(settings.currencySymbol);
-  const [taxPercentage, setTaxPercentage] = useState(settings.taxPercentage);
   const [supportEmail, setSupportEmail] = useState(settings.supportEmail);
-  const [allowMerchantSelfRegistration, setAllowMerchantSelfRegistration] = useState(settings.allowMerchantSelfRegistration);
   const [autoExpiryNotifications, setAutoExpiryNotifications] = useState(settings.autoExpiryNotifications);
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -17,9 +15,7 @@ export const SuperAdminSettings: React.FC = () => {
     updatePlatformSettings({
       appName,
       currencySymbol,
-      taxPercentage,
       supportEmail,
-      allowMerchantSelfRegistration,
       autoExpiryNotifications
     });
   };
@@ -63,17 +59,6 @@ export const SuperAdminSettings: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Default Tax / VAT Rate (%)</label>
-            <input
-              id="input-tax"
-              type="number"
-              value={taxPercentage}
-              onChange={e => setTaxPercentage(Number(e.target.value))}
-              className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#4285F4] focus:outline-none"
-            />
-          </div>
-
-          <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Support Email Contact</label>
             <input
               id="input-support-email"
@@ -86,20 +71,6 @@ export const SuperAdminSettings: React.FC = () => {
         </div>
 
         <div className="pt-4 border-t border-slate-100 space-y-3">
-          <label className="flex items-center gap-3 cursor-pointer">
-            <input
-              id="checkbox-self-reg"
-              type="checkbox"
-              checked={allowMerchantSelfRegistration}
-              onChange={e => setAllowMerchantSelfRegistration(e.target.checked)}
-              className="w-4 h-4 text-[#4285F4] rounded border-slate-300 focus:ring-[#4285F4]"
-            />
-            <div>
-              <span className="text-xs font-bold text-slate-900 block">Allow Merchant Self Registration</span>
-              <span className="text-[10px] text-slate-500">If unchecked, Super Admin must manually add all merchants.</span>
-            </div>
-          </label>
-
           <label className="flex items-center gap-3 cursor-pointer">
             <input
               id="checkbox-auto-expiry"

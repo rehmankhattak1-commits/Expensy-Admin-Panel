@@ -6,7 +6,6 @@ import {
   UserCheck,
   Bell,
   RotateCcw,
-  Search,
   ChevronDown,
   Sparkles,
   Check,
@@ -48,7 +47,8 @@ export const Header: React.FC = () => {
     branches: 'Branch Locations',
     flyers: 'Promotional Flyers',
     categories: 'Shopping Categories',
-    offers: 'Hero Offer Banners',
+    'app-banners': 'App Banner',
+    offers: 'App Banner',
     coupons: 'Promo Coupons',
     subscription: 'My Subscription',
     profile: 'Business Profile',
@@ -156,15 +156,6 @@ export const Header: React.FC = () => {
             )}
           </div>
         )}
-
-        {/* Search Input */}
-        <div className="relative hidden lg:block">
-          <input
-            type="text"
-            placeholder="Search records..."
-            className="bg-slate-100 border-none rounded-full px-4 py-1.5 text-xs w-48 xl:w-60 focus:ring-2 focus:ring-indigo-500 focus:bg-white text-slate-800"
-          />
-        </div>
 
         {/* Notifications Bell */}
         <div className="relative">

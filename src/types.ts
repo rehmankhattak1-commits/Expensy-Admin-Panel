@@ -31,6 +31,7 @@ export interface Merchant {
   licenseNumber?: string;
   licenseDocument?: string;
   currency?: string;
+  country?: string;
   logo: string;
   status: 'active' | 'inactive' | 'suspended';
   subscriptionPlan: SubscriptionPlanTier;
@@ -53,6 +54,7 @@ export interface Store {
   description: string;
   status: 'active' | 'inactive';
   createdAt: string;
+  country?: string;
 }
 
 export interface Branch {

@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
-import { User, Save, Building, Mail, Phone, ShieldCheck } from 'lucide-react';
+import { User, Save, Upload, Camera, Link as LinkIcon, RotateCcw } from 'lucide-react';
 
 export const MerchantProfile: React.FC = () => {
   const { activeMerchant, updateMerchant, addToast } = useApp();
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   if (!activeMerchant) return null;
 
@@ -12,6 +13,25 @@ export const MerchantProfile: React.FC = () => {
   const [email, setEmail] = useState(activeMerchant.email);
   const [phone, setPhone] = useState(activeMerchant.phone);
   const [logo, setLogo] = useState(activeMerchant.logo);
+  const [showUrlInput, setShowUrlInput] = useState(false);
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (!file.type.startsWith('image/')) {
+        addToast('error', 'Please select a valid image file (JPG, PNG, WEBP).');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        if (typeof reader.result === 'string') {
+          setLogo(reader.result);
+          addToast('info', 'New photo loaded! Click "Save Profile" to update.');
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -39,18 +59,77 @@ export const MerchantProfile: React.FC = () => {
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-5">
-        <div className="flex items-center gap-4 p-4 bg-blue-50/50 rounded-2xl border border-blue-100">
-          <img src={logo} alt={businessName} className="w-16 h-16 rounded-2xl object-cover border-2 border-white shadow-xs" />
-          <div className="flex-1">
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Logo URL</label>
-            <input
-              id="input-profile-logo"
-              type="url"
-              value={logo}
-              onChange={e => setLogo(e.target.value)}
-              className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-xl bg-white"
-            />
+      <form onSubmit={handleSubmit} className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-6">
+        {/* Profile Photo Upload Section */}
+        <div className="p-5 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-4">
+          <label className="block text-xs font-bold text-slate-800">
+            Profile Photo / Business Logo
+          </label>
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
+            {/* Interactive Image Avatar with Camera Overlay */}
+            <div className="relative group shrink-0">
+              <img
+                src={logo || 'https://images.unsplash.com/photo-1578916171728-46686eac8d58?auto=format&fit=crop&w=200&q=80'}
+                alt={businessName}
+                className="w-24 h-24 rounded-2xl object-cover border-2 border-white shadow-md bg-white group-hover:brightness-95 transition-all"
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="absolute bottom-1 right-1 p-2 bg-[#4285F4] hover:bg-[#3367D6] text-white rounded-xl shadow-md transition-all cursor-pointer"
+                title="Upload New Photo"
+              >
+                <Camera className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2 flex-1 w-full">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleFileChange}
+                className="hidden"
+              />
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  id="btn-upload-profile-photo"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="px-4 py-2 bg-[#4285F4] hover:bg-[#3367D6] text-white text-xs font-bold rounded-xl transition-all shadow-sm flex items-center gap-2 cursor-pointer"
+                >
+                  <Upload className="w-4 h-4" />
+                  Upload Photo
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowUrlInput(!showUrlInput)}
+                  className="px-3.5 py-2 bg-white text-slate-700 hover:bg-slate-100 text-xs font-semibold rounded-xl border border-slate-200 transition-all flex items-center gap-1.5 cursor-pointer"
+                >
+                  <LinkIcon className="w-3.5 h-3.5 text-slate-500" />
+                  {showUrlInput ? 'Hide URL Input' : 'Use Image URL'}
+                </button>
+              </div>
+
+              {showUrlInput && (
+                <div className="pt-2 animate-in fade-in duration-200">
+                  <input
+                    id="input-profile-logo-url"
+                    type="url"
+                    placeholder="https://example.com/logo.png"
+                    value={logo}
+                    onChange={e => setLogo(e.target.value)}
+                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white font-mono focus:ring-2 focus:ring-[#4285F4]"
+                  />
+                </div>
+              )}
+
+              <p className="text-[11px] text-slate-500">
+                Supports JPG, PNG or WEBP formats. Recommended size: at least 300x300 px.
+              </p>
+            </div>
           </div>
         </div>
 
@@ -63,7 +142,7 @@ export const MerchantProfile: React.FC = () => {
               required
               value={businessName}
               onChange={e => setBusinessName(e.target.value)}
-              className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl"
+              className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#4285F4]"
             />
           </div>
 
@@ -75,7 +154,7 @@ export const MerchantProfile: React.FC = () => {
               required
               value={ownerName}
               onChange={e => setOwnerName(e.target.value)}
-              className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl"
+              className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#4285F4]"
             />
           </div>
 
@@ -87,7 +166,7 @@ export const MerchantProfile: React.FC = () => {
               required
               value={email}
               onChange={e => setEmail(e.target.value)}
-              className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl"
+              className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#4285F4]"
             />
           </div>
 
@@ -98,7 +177,7 @@ export const MerchantProfile: React.FC = () => {
               type="text"
               value={phone}
               onChange={e => setPhone(e.target.value)}
-              className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl"
+              className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#4285F4]"
             />
           </div>
         </div>
@@ -107,7 +186,7 @@ export const MerchantProfile: React.FC = () => {
           <button
             type="submit"
             id="btn-save-profile"
-            className="px-6 py-2.5 bg-[#4285F4] hover:bg-[#3367D6] text-white text-xs font-bold rounded-xl transition-colors shadow-md flex items-center gap-2"
+            className="px-6 py-2.5 bg-[#4285F4] hover:bg-[#3367D6] text-white text-xs font-bold rounded-xl transition-colors shadow-md flex items-center gap-2 cursor-pointer"
           >
             <Save className="w-4 h-4" />
             Save Profile
