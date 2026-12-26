@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import { StatusBadge } from '../common/StatusBadge';
 import { 
@@ -12,19 +12,38 @@ import {
   Activity,
   Store,
   HardDrive,
-  CheckSquare
+  CheckSquare,
+  X
 } from 'lucide-react';
 
 export const MerchantSubscriptionView: React.FC = () => {
   const { activeMerchant, stores, plans, flyers, branches, addToast } = useApp();
+  const [selectedStoreId, setSelectedStoreId] = useState<string | null>(null);
+  const branchesSectionRef = useRef<HTMLDivElement>(null);
 
   if (!activeMerchant) return null;
 
   const currentPlan = plans.find(p => p.name === activeMerchant.subscriptionPlan);
   const myStores = stores.filter(s => s.merchantId === activeMerchant.id);
   const myBranches = branches.filter(b => b.merchantId === activeMerchant.id);
+  const selectedStore = selectedStoreId ? myStores.find(s => s.id === selectedStoreId) || null : null;
+  const displayedBranches = selectedStore
+    ? myBranches.filter(b => b.storeId === selectedStore.id)
+    : myBranches;
   const myFlyersCount = flyers.filter(f => f.merchantId === activeMerchant.id).length;
   const myBranchesCount = myBranches.length;
+
+  const handleSelectStore = (storeId: string) => {
+    setSelectedStoreId(prev => {
+      const next = prev === storeId ? null : storeId;
+      if (next) {
+        setTimeout(() => {
+          branchesSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }, 50);
+      }
+      return next;
+    });
+  };
 
   const today = new Date();
   const endDate = new Date(activeMerchant.subscriptionEnd);
@@ -73,17 +92,17 @@ export const MerchantSubscriptionView: React.FC = () => {
 
           {/* TABLE 1: Main Stores Overview */}
           <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden space-y-0">
-            <div className="p-4 border-b border-slate-100 bg-slate-50/80 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="p-1.5 bg-blue-100 text-[#1E62EC] rounded-lg">
+            <div className="p-4 border-b border-slate-100 bg-slate-50/80 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="p-1.5 bg-blue-100 text-[#1E62EC] rounded-lg shrink-0">
                   <Store className="w-4 h-4" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <h3 className="text-sm font-black text-slate-900">Main Stores Overview</h3>
-                  <p className="text-[10px] text-slate-400 font-medium">Main store name, category, linked flyers, branches, and status</p>
+                  <p className="text-[10px] text-slate-400 font-medium">Tap a main store to view its branches below</p>
                 </div>
               </div>
-              <span className="text-xs font-black text-[#1E62EC] bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-100">
+              <span className="text-xs font-black text-[#1E62EC] bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-100 whitespace-nowrap shrink-0">
                 {myStores.length} {myStores.length === 1 ? 'Store' : 'Stores'}
               </span>
             </div>
@@ -108,11 +127,40 @@ export const MerchantSubscriptionView: React.FC = () => {
                     myStores.map(s => {
                       const stBranches = branches.filter(b => b.storeId === s.id).length;
                       const stFlyers = flyers.filter(f => f.storeId === s.id).length;
+                      const isSelected = selectedStore?.id === s.id;
                       return (
-                        <tr key={s.id} className="hover:bg-blue-50/20 transition-colors">
-                          <td className="p-3 pl-4 font-black text-slate-900 flex items-center gap-2">
-                            <img src={s.logo} alt="" className="w-7 h-7 rounded-lg object-cover border border-slate-200 shrink-0 bg-slate-50" />
-                            <span className="truncate max-w-[140px]">{s.name}</span>
+                        <tr
+                          key={s.id}
+                          id={`store-row-${s.id}`}
+                          onClick={() => handleSelectStore(s.id)}
+                          role="button"
+                          tabIndex={0}
+                          onKeyDown={e => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              handleSelectStore(s.id);
+                            }
+                          }}
+                          className={`cursor-pointer transition-colors ${
+                            isSelected
+                              ? 'bg-blue-50/90 hover:bg-blue-50'
+                              : 'hover:bg-blue-50/30'
+                          }`}
+                        >
+                          <td className={`p-3 pl-4 font-black text-slate-900 flex items-center gap-2 border-l-4 ${
+                            isSelected ? 'border-[#1E62EC]' : 'border-transparent'
+                          }`}>
+                            <img src={s.logo} alt="" className={`w-7 h-7 rounded-lg object-cover border shrink-0 bg-slate-50 ${
+                              isSelected ? 'border-[#1E62EC]' : 'border-slate-200'
+                            }`} />
+                            <div className="min-w-0">
+                              <span className="truncate max-w-[140px] block">{s.name}</span>
+                              {isSelected && (
+                                <span className="text-[9px] font-bold text-[#1E62EC] uppercase tracking-wider block">
+                                  Showing branches
+                                </span>
+                              )}
+                            </div>
                           </td>
                           <td className="p-3">
                             <span className="px-2 py-0.5 bg-slate-100 text-slate-700 font-extrabold rounded-md text-[10px]">
@@ -134,20 +182,37 @@ export const MerchantSubscriptionView: React.FC = () => {
           </div>
 
           {/* TABLE 2: Branches Table */}
-          <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden space-y-0">
-            <div className="p-4 border-b border-slate-100 bg-slate-50/80 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="p-1.5 bg-cyan-100 text-cyan-600 rounded-lg">
+          <div ref={branchesSectionRef} className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden space-y-0">
+            <div className="p-4 border-b border-slate-100 bg-slate-50/80 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="p-1.5 bg-cyan-100 text-cyan-600 rounded-lg shrink-0">
                   <GitBranch className="w-4 h-4" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <h3 className="text-sm font-black text-slate-900">Branch Outlets Table</h3>
-                  <p className="text-[10px] text-slate-400 font-medium">Branch name, category, location, flyer metrics, and plan status</p>
+                  <p className="text-[10px] text-slate-400 font-medium truncate">
+                    {selectedStore
+                      ? `Branches under ${selectedStore.name}`
+                      : 'Branch name, category, location, flyer metrics, and plan status'}
+                  </p>
                 </div>
               </div>
-              <span className="text-xs font-black text-cyan-800 bg-cyan-50 px-2.5 py-0.5 rounded-full border border-cyan-100">
-                {myBranches.length} Branches
-              </span>
+              <div className="flex items-center gap-2 shrink-0">
+                {selectedStore && (
+                  <button
+                    type="button"
+                    id="btn-clear-store-filter"
+                    onClick={() => setSelectedStoreId(null)}
+                    className="px-2.5 py-1 bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 rounded-full text-[10px] font-bold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <X className="w-3 h-3" />
+                    Show All
+                  </button>
+                )}
+                <span className="text-xs font-black text-cyan-800 bg-cyan-50 px-2.5 py-0.5 rounded-full border border-cyan-100 whitespace-nowrap">
+                  {displayedBranches.length} {displayedBranches.length === 1 ? 'Branch' : 'Branches'}
+                </span>
+              </div>
             </div>
 
             <div className="overflow-x-auto">
@@ -163,12 +228,16 @@ export const MerchantSubscriptionView: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-xs font-medium">
-                  {myBranches.length === 0 ? (
+                  {displayedBranches.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="p-6 text-center text-slate-400 font-medium">No branch outlets registered yet.</td>
+                      <td colSpan={6} className="p-6 text-center text-slate-400 font-medium">
+                        {selectedStore
+                          ? `No branches found for "${selectedStore.name}".`
+                          : 'No branch outlets registered yet.'}
+                      </td>
                     </tr>
                   ) : (
-                    myBranches.map(b => {
+                    displayedBranches.map(b => {
                       const parentStore = stores.find(s => s.id === b.storeId);
                       const totalBranchFlyers = flyers.filter(f => f.storeId === b.storeId && (f.branchIds?.includes(b.id) || f.branchIds?.includes('all') || !f.branchIds || f.branchIds.length === 0)).length;
                       const activeBranchFlyers = flyers.filter(f => f.storeId === b.storeId && (f.branchIds?.includes(b.id) || f.branchIds?.includes('all') || !f.branchIds || f.branchIds.length === 0) && f.status === 'published').length;

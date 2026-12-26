@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Flyer } from '../../types';
 import { StatusBadge } from '../common/StatusBadge';
@@ -32,7 +32,8 @@ import {
   CheckSquare,
   X,
   Share2,
-  TrendingUp
+  TrendingUp,
+  Upload
 } from 'lucide-react';
 
 export const FlyersManager: React.FC = () => {
@@ -54,6 +55,8 @@ export const FlyersManager: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingFlyer, setEditingFlyer] = useState<Flyer | null>(null);
   const [previewFlyer, setPreviewFlyer] = useState<Flyer | null>(null);
+  const [imageFileName, setImageFileName] = useState('');
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [statusTab, setStatusTab] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState('');
@@ -103,6 +106,7 @@ export const FlyersManager: React.FC = () => {
     setEditingFlyer(null);
     setTitle('');
     setImage('https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=800&q=80');
+    setImageFileName('');
     setStoreId(myStores[0]?.id || '');
     setSelectedBranchIds(myBranches.map(b => b.id)); // Default select all branches
     setCategoryId(myCategories[0]?.id || '');
@@ -111,6 +115,7 @@ export const FlyersManager: React.FC = () => {
     setCouponCode('');
     setStartDate(new Date().toISOString().split('T')[0]);
     setExpiryDate(new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]);
+    if (fileInputRef.current) fileInputRef.current.value = '';
     setIsModalOpen(true);
   };
 
@@ -118,6 +123,7 @@ export const FlyersManager: React.FC = () => {
     setEditingFlyer(f);
     setTitle(f.title);
     setImage(f.image);
+    setImageFileName('');
     setStoreId(f.storeId);
     setSelectedBranchIds(f.branchIds);
     setCategoryId(f.categoryId);
@@ -126,7 +132,40 @@ export const FlyersManager: React.FC = () => {
     setCouponCode(f.couponCode || '');
     setStartDate(f.startDate);
     setExpiryDate(f.expiryDate);
+    if (fileInputRef.current) fileInputRef.current.value = '';
     setIsModalOpen(true);
+  };
+
+  const handleFlyerImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      addToast('error', 'Please select a valid image file (PNG, JPG, WebP).');
+      e.target.value = '';
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      addToast('error', 'Image size must be less than 5 MB.');
+      e.target.value = '';
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      if (typeof reader.result === 'string') {
+        setImage(reader.result);
+        setImageFileName(file.name);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleRemoveFlyerImage = () => {
+    setImage('');
+    setImageFileName('');
+    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   const handleToggleBranchSelect = (bId: string) => {
@@ -159,6 +198,10 @@ export const FlyersManager: React.FC = () => {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title || !storeId) return;
+    if (!image) {
+      addToast('error', 'Please upload a flyer image or select a preset.');
+      return;
+    }
 
     if (editingFlyer) {
       updateFlyer(editingFlyer.id, {
@@ -684,26 +727,61 @@ export const FlyersManager: React.FC = () => {
               </div>
             </div>
 
-            {/* Section 2: Flyer Image Selection & Presets */}
-            <div className="space-y-2">
+            {/* Section 2: Upload Flyer Image & Presets */}
+            <div className="space-y-2.5">
               <div className="flex items-center justify-between border-b border-slate-100 pb-1.5">
                 <span className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
                   <ImageIcon className="w-4 h-4 text-[#4285F4]" />
-                  Promotional Banner Image
+                  Upload Flyer
                 </span>
                 <span className="text-[10px] text-slate-400 font-medium">PNG, JPG, WebP supported</span>
               </div>
 
-              <div>
-                <input
-                  id="input-flyer-image"
-                  type="url"
-                  required
-                  placeholder="https://images.unsplash.com/..."
-                  value={image}
-                  onChange={e => setImage(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-xl font-mono text-[11px] focus:ring-2 focus:ring-[#4285F4] focus:border-[#4285F4] transition-all"
-                />
+              <input
+                ref={fileInputRef}
+                id="input-flyer-image"
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/*"
+                onChange={handleFlyerImageChange}
+                className="hidden"
+              />
+
+              <div className="p-3 rounded-xl border border-dashed border-slate-300 bg-slate-50 flex items-center gap-3">
+                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-white border border-slate-200 flex items-center justify-center overflow-hidden shrink-0 shadow-2xs">
+                  {image ? (
+                    <img src={image} alt="Flyer preview" className="w-full h-full object-cover" />
+                  ) : (
+                    <ImageIcon className="w-6 h-6 text-slate-300" />
+                  )}
+                </div>
+
+                <div className="flex-1 min-w-0 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      id="btn-upload-flyer-image"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="px-3.5 py-2 bg-[#4285F4] hover:bg-[#3367D6] text-white text-xs font-bold rounded-xl transition-colors shadow-xs flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      {image ? 'Change Image' : 'Upload Image'}
+                    </button>
+                    {image && (
+                      <button
+                        type="button"
+                        id="btn-remove-flyer-image"
+                        onClick={handleRemoveFlyerImage}
+                        className="px-2.5 py-2 bg-white hover:bg-rose-50 text-rose-600 border border-slate-200 hover:border-rose-200 text-xs font-semibold rounded-xl transition-colors flex items-center gap-1 cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-slate-500 truncate">
+                    {imageFileName ? imageFileName : 'Select a flyer image from your device (max 5 MB)'}
+                  </p>
+                </div>
               </div>
 
               {/* Presets Gallery */}
@@ -719,8 +797,12 @@ export const FlyersManager: React.FC = () => {
                       <button
                         key={idx}
                         type="button"
-                        onClick={() => setImage(preset)}
-                        className={`relative w-11 h-11 rounded-lg overflow-hidden shrink-0 border transition-all ${
+                        onClick={() => {
+                          setImage(preset);
+                          setImageFileName('');
+                          if (fileInputRef.current) fileInputRef.current.value = '';
+                        }}
+                        className={`relative w-11 h-11 rounded-lg overflow-hidden shrink-0 border transition-all cursor-pointer ${
                           isSelected
                             ? 'ring-2 ring-[#4285F4] border-[#4285F4] scale-105 shadow-xs'
                             : 'border-slate-200 hover:border-blue-300 opacity-80 hover:opacity-100'

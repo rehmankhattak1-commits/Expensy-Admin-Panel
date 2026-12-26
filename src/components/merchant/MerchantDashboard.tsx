@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
 import { StatusBadge } from '../common/StatusBadge';
 import { FlyerPreviewModal } from '../common/FlyerPreviewModal';
 import { Flyer } from '../../types';
+import { downloadEngagementPdfReport, EngagementReportRow } from '../../utils/pdfReport';
 import {
   Store,
   GitBranch,
@@ -24,11 +25,12 @@ import {
   ExternalLink,
   MapPin,
   Users,
-  MousePointerClick
+  MousePointerClick,
+  Download
 } from 'lucide-react';
 import {
-  AreaChart,
-  Area,
+  BarChart,
+  Bar,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -44,42 +46,149 @@ export const MerchantDashboard: React.FC = () => {
     flyers,
     offerBanners,
     coupons,
-    setActiveNav
+    setActiveNav,
+    addToast
   } = useApp();
+
+  const formatDateInput = (d: Date) => {
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  };
+
+  const getOffsetDate = (daysAgo: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() - daysAgo);
+    return formatDateInput(d);
+  };
 
   const [previewFlyer, setPreviewFlyer] = useState<Flyer | null>(null);
   const [flyerSearch, setFlyerSearch] = useState('');
   const [flyerStatusTab, setFlyerStatusTab] = useState<'all' | 'published' | 'draft'>('all');
+  const [dateFrom, setDateFrom] = useState<string>(() => getOffsetDate(6));
+  const [dateTo, setDateTo] = useState<string>(() => getOffsetDate(0));
+  const [activeRangePreset, setActiveRangePreset] = useState<number | null>(7);
+
+  // Filter merchant-specific data
+  const myStores = activeMerchant ? stores.filter(s => s.merchantId === activeMerchant.id) : [];
+  const myBranches = activeMerchant ? branches.filter(b => b.merchantId === activeMerchant.id) : [];
+  const myFlyers = activeMerchant ? flyers.filter(f => f.merchantId === activeMerchant.id) : [];
+  const myOffers = activeMerchant ? offerBanners.filter(o => o.merchantId === activeMerchant.id) : [];
+  const myCoupons = activeMerchant ? coupons.filter(c => c.merchantId === activeMerchant.id) : [];
+
+  const activeFlyers = myFlyers.filter(f => f.status === 'published');
+  const totalViews = myFlyers.reduce((acc, curr) => acc + (curr.viewsCount || 0), 0);
+
+  // Deterministic engagement dataset scoped by From / To dates
+  const engagementRows: EngagementReportRow[] = useMemo(() => {
+    const merchantId = activeMerchant?.id || 'default';
+    const merchantSeed = merchantId.split('').reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
+    const baseDailyViews = Math.max(160, Math.round((totalViews || 1400) / 7));
+
+    const start = new Date(`${dateFrom}T00:00:00`);
+    const end = new Date(`${dateTo}T00:00:00`);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start > end) {
+      return [];
+    }
+
+    const rows: EngagementReportRow[] = [];
+    const cursor = new Date(start);
+    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    let safetyCounter = 0;
+
+    while (cursor <= end && safetyCounter < 62) {
+      const iso = formatDateInput(cursor);
+      const dayIdx = cursor.getDay();
+      const daySeed = (cursor.getFullYear() * 372 + cursor.getMonth() * 31 + cursor.getDate() + merchantSeed);
+      const weekendBoost = dayIdx === 6 ? 1.48 : dayIdx === 5 ? 1.28 : dayIdx === 0 ? 1.18 : 1.0;
+      const variance = 0.72 + ((daySeed * 29) % 52) / 100;
+      const views = Math.max(45, Math.round(baseDailyViews * weekendBoost * variance));
+
+      rows.push({
+        date: iso,
+        label: `${monthNames[cursor.getMonth()]} ${cursor.getDate()}`,
+        dayName: dayNames[dayIdx],
+        Views: views
+      });
+
+      cursor.setDate(cursor.getDate() + 1);
+      safetyCounter += 1;
+    }
+
+    return rows;
+  }, [activeMerchant?.id, totalViews, dateFrom, dateTo]);
+
+  const engagementTotals = useMemo(() => {
+    const sumViews = engagementRows.reduce((acc, r) => acc + r.Views, 0);
+    const avgViews = engagementRows.length > 0 ? Math.round(sumViews / engagementRows.length) : 0;
+    const peak = engagementRows.reduce<EngagementReportRow | null>(
+      (best, cur) => (!best || cur.Views > best.Views ? cur : best),
+      null
+    );
+    return {
+      sumViews,
+      avgViews,
+      peakLabel: peak ? `${peak.dayName}, ${peak.label}` : 'N/A',
+      peakViews: peak ? peak.Views : 0
+    };
+  }, [engagementRows]);
 
   if (!activeMerchant) {
     return <div className="p-8 text-center text-slate-400">No active merchant selected.</div>;
   }
-
-  // Filter merchant-specific data
-  const myStores = stores.filter(s => s.merchantId === activeMerchant.id);
-  const myBranches = branches.filter(b => b.merchantId === activeMerchant.id);
-  const myFlyers = flyers.filter(f => f.merchantId === activeMerchant.id);
-  const myOffers = offerBanners.filter(o => o.merchantId === activeMerchant.id);
-  const myCoupons = coupons.filter(c => c.merchantId === activeMerchant.id);
-
-  const activeFlyers = myFlyers.filter(f => f.status === 'published');
-  const totalViews = myFlyers.reduce((acc, curr) => acc + (curr.viewsCount || 0), 0);
 
   // Calculate days remaining on subscription
   const today = new Date();
   const endDate = new Date(activeMerchant.subscriptionEnd);
   const daysRemaining = Math.max(0, Math.ceil((endDate.getTime() - today.getTime()) / (1000 * 3600 * 24)));
 
-  // Weekly Activity Chart Data
-  const weeklyAnalyticsData = [
-    { day: 'Mon', Views: Math.round(totalViews * 0.1) || 120, Redemptions: 14 },
-    { day: 'Tue', Views: Math.round(totalViews * 0.14) || 180, Redemptions: 22 },
-    { day: 'Wed', Views: Math.round(totalViews * 0.18) || 240, Redemptions: 31 },
-    { day: 'Thu', Views: Math.round(totalViews * 0.15) || 195, Redemptions: 25 },
-    { day: 'Fri', Views: Math.round(totalViews * 0.22) || 310, Redemptions: 48 },
-    { day: 'Sat', Views: Math.round(totalViews * 0.28) || 410, Redemptions: 65 },
-    { day: 'Sun', Views: Math.round(totalViews * 0.2) || 290, Redemptions: 42 },
-  ];
+  const handleApplyPreset = (days: number) => {
+    setActiveRangePreset(days);
+    setDateFrom(getOffsetDate(days - 1));
+    setDateTo(getOffsetDate(0));
+  };
+
+  const handleDateFromChange = (val: string) => {
+    setActiveRangePreset(null);
+    setDateFrom(val);
+    if (val && dateTo && val > dateTo) {
+      setDateTo(val);
+    }
+  };
+
+  const handleDateToChange = (val: string) => {
+    setActiveRangePreset(null);
+    setDateTo(val);
+    if (val && dateFrom && val < dateFrom) {
+      setDateFrom(val);
+    }
+  };
+
+  const handleDownloadPdf = () => {
+    if (engagementRows.length === 0) {
+      addToast('error', 'Please select a valid date range before exporting the PDF report.');
+      return;
+    }
+    try {
+      downloadEngagementPdfReport({
+        businessName: activeMerchant.businessName,
+        ownerName: activeMerchant.ownerName,
+        planName: activeMerchant.subscriptionPlan,
+        fromDate: dateFrom,
+        toDate: dateTo,
+        rows: engagementRows,
+        totalViews: engagementTotals.sumViews,
+        avgViews: engagementTotals.avgViews,
+        peakLabel: engagementTotals.peakLabel,
+        peakViews: engagementTotals.peakViews
+      });
+      addToast('success', 'PDF engagement report downloaded.');
+    } catch {
+      addToast('error', 'Could not generate PDF report. Please try again.');
+    }
+  };
 
   // Filtered Flyers List
   const filteredFlyers = myFlyers.filter(f => {
@@ -254,49 +363,182 @@ export const MerchantDashboard: React.FC = () => {
 
       {/* Middle Section: Engagement Analytics Chart & Quick Management Hub */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Weekly Shopper Impressions & Redemptions Chart */}
-        <div className="lg:col-span-2 p-5 bg-white rounded-2xl border border-slate-200/80 shadow-xs space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <TrendingUp className="w-4 h-4 text-blue-600" />
-                Shopper Engagement & Catalog Impressions
-              </h3>
-              <p className="text-[11px] text-slate-500">Weekly flyer views and coupon redemptions across app users</p>
+        {/* Shopper Engagement & Catalog Impressions Chart */}
+        <div className="lg:col-span-2 p-4 sm:p-5 bg-white rounded-3xl border border-slate-200/90 shadow-xs space-y-4 min-w-0">
+          {/* Card Header + PDF Export */}
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border-b border-slate-100 pb-3.5">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <div className="p-2 bg-blue-50 text-[#1E62EC] rounded-xl border border-blue-100 shrink-0 mt-0.5">
+                <TrendingUp className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-sm sm:text-base font-black text-slate-900 leading-snug">
+                  Shopper Engagement & Catalog Impressions
+                </h3>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Daily flyer views across app users ({engagementRows.length} {engagementRows.length === 1 ? 'day' : 'days'})
+                </p>
+              </div>
             </div>
-            <div className="flex items-center gap-3 text-[10px] font-bold">
-              <span className="flex items-center gap-1 text-blue-600">
-                <span className="w-2.5 h-2.5 rounded-sm bg-blue-600 inline-block"></span> Flyer Views
+
+            <button
+              type="button"
+              id="btn-download-engagement-pdf"
+              onClick={handleDownloadPdf}
+              className="w-full sm:w-auto justify-center px-3.5 py-2 bg-[#1E62EC] hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-xs transition-colors flex items-center gap-1.5 shrink-0 cursor-pointer whitespace-nowrap"
+            >
+              <Download className="w-3.5 h-3.5" />
+              PDF Report
+            </button>
+          </div>
+
+          {/* Date Filter Bar: Quick Presets + From / To */}
+          <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200/80 flex flex-col md:flex-row md:items-end justify-between gap-3">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 mr-1">Range:</span>
+              {[7, 14, 30].map(days => (
+                <button
+                  key={days}
+                  type="button"
+                  id={`btn-range-${days}d`}
+                  onClick={() => handleApplyPreset(days)}
+                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap ${
+                    activeRangePreset === days
+                      ? 'bg-[#1E62EC] text-white shadow-xs'
+                      : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {days} Days
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 w-full md:w-auto">
+              <div>
+                <label htmlFor="engagement-date-from" className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                  From
+                </label>
+                <input
+                  id="engagement-date-from"
+                  type="date"
+                  value={dateFrom}
+                  max={dateTo || undefined}
+                  onChange={e => handleDateFromChange(e.target.value)}
+                  className="w-full px-2.5 py-1.5 text-[11px] font-semibold text-slate-800 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-[#1E62EC]"
+                />
+              </div>
+              <div>
+                <label htmlFor="engagement-date-to" className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                  To
+                </label>
+                <input
+                  id="engagement-date-to"
+                  type="date"
+                  value={dateTo}
+                  min={dateFrom || undefined}
+                  onChange={e => handleDateToChange(e.target.value)}
+                  className="w-full px-2.5 py-1.5 text-[11px] font-semibold text-slate-800 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-[#1E62EC]"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Summary KPI Strip */}
+          <div className="grid grid-cols-3 gap-2.5">
+            <div className="p-2.5 rounded-xl bg-blue-50/70 border border-blue-100 min-w-0">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 block truncate">Total Views</span>
+              <span className="text-base sm:text-lg font-black text-slate-900 leading-tight block mt-0.5 truncate">
+                {engagementTotals.sumViews.toLocaleString()}
               </span>
-              <span className="flex items-center gap-1 text-emerald-600">
-                <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500 inline-block"></span> Redemptions
+            </div>
+            <div className="p-2.5 rounded-xl bg-indigo-50/70 border border-indigo-100 min-w-0">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-700 block truncate">Daily Avg</span>
+              <span className="text-base sm:text-lg font-black text-slate-900 leading-tight block mt-0.5 truncate">
+                {engagementTotals.avgViews.toLocaleString()}
+              </span>
+            </div>
+            <div className="p-2.5 rounded-xl bg-amber-50/70 border border-amber-100 min-w-0">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700 block truncate">Peak Day</span>
+              <span className="text-xs sm:text-sm font-black text-slate-900 leading-tight block mt-1 truncate">
+                {engagementTotals.peakLabel}
               </span>
             </div>
           </div>
 
-          <div className="h-60">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={weeklyAnalyticsData}>
-                <defs>
-                  <linearGradient id="colorViews" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#4285F4" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="#4285F4" stopOpacity={0} />
-                  </linearGradient>
-                  <linearGradient id="colorRedeems" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#10B981" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="#10B981" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
-                <XAxis dataKey="day" stroke="#64748B" fontSize={11} />
-                <YAxis stroke="#64748B" fontSize={11} />
-                <Tooltip
-                  contentStyle={{ backgroundColor: '#0F172A', borderRadius: '12px', border: 'none', color: '#fff', fontSize: '11px' }}
-                />
-                <Area type="monotone" dataKey="Views" stroke="#4285F4" strokeWidth={2} fillOpacity={1} fill="url(#colorViews)" />
-                <Area type="monotone" dataKey="Redemptions" stroke="#10B981" strokeWidth={2} fillOpacity={1} fill="url(#colorRedeems)" />
-              </AreaChart>
-            </ResponsiveContainer>
+          {/* Flyer Views Bar Chart */}
+          <div className="h-64 sm:h-72 w-full min-w-0 pt-1">
+            {engagementRows.length === 0 ? (
+              <div className="h-full flex items-center justify-center text-xs text-slate-400 font-semibold border border-dashed border-slate-200 rounded-2xl">
+                Select a valid From / To date range to view analytics.
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={engagementRows} margin={{ top: 10, right: 8, left: -12, bottom: 2 }}>
+                  <defs>
+                    <linearGradient id="viewsBarGradient" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#1E62EC" stopOpacity={0.95} />
+                      <stop offset="100%" stopColor="#60A5FA" stopOpacity={0.55} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
+                  <XAxis
+                    dataKey="label"
+                    stroke="#64748B"
+                    fontSize={10}
+                    fontWeight={600}
+                    tickLine={false}
+                    axisLine={{ stroke: '#CBD5E1' }}
+                    minTickGap={16}
+                  />
+                  <YAxis
+                    stroke="#1E62EC"
+                    fontSize={10}
+                    fontWeight={700}
+                    tickLine={false}
+                    axisLine={false}
+                    width={46}
+                  />
+                  <Tooltip
+                    cursor={{ fill: '#EFF6FF', opacity: 0.7 }}
+                    content={({ active, payload }) => {
+                      if (!active || !payload || payload.length === 0) return null;
+                      const row = payload[0]?.payload as EngagementReportRow | undefined;
+                      if (!row) return null;
+                      return (
+                        <div className="bg-slate-900 text-white rounded-xl p-3 shadow-xl border border-slate-700/80 text-xs space-y-1.5 min-w-[155px]">
+                          <div className="font-black text-slate-100 border-b border-slate-700 pb-1 flex items-center justify-between gap-3">
+                            <span>{row.dayName}, {row.label}</span>
+                            <span className="text-[10px] font-mono text-slate-400">{row.date}</span>
+                          </div>
+                          <div className="flex items-center justify-between gap-3">
+                            <span className="flex items-center gap-1.5 text-blue-300 font-semibold">
+                              <span className="w-2 h-2 rounded-sm bg-[#3B82F6] inline-block" />
+                              Flyer Views
+                            </span>
+                            <span className="font-black font-mono text-white">{row.Views.toLocaleString()}</span>
+                          </div>
+                        </div>
+                      );
+                    }}
+                  />
+                  <Bar
+                    dataKey="Views"
+                    name="Flyer Views"
+                    fill="url(#viewsBarGradient)"
+                    radius={[6, 6, 0, 0]}
+                    maxBarSize={32}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
+          </div>
+
+          {/* Clean Responsive Legend */}
+          <div className="flex items-center justify-center pt-2 border-t border-slate-100 text-[11px] font-bold">
+            <span className="flex items-center gap-1.5 text-slate-700 whitespace-nowrap">
+              <span className="w-3 h-3 rounded-sm bg-[#1E62EC] inline-block shrink-0" />
+              Flyer Views
+            </span>
           </div>
         </div>
 

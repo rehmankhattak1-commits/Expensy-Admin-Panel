@@ -4,7 +4,7 @@
  * Applied High Density Design Theme
  */
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { Header } from './components/layout/Header';
 import { Sidebar } from './components/layout/Sidebar';
@@ -36,6 +36,36 @@ import { MerchantSettings } from './components/merchant/MerchantSettings';
 
 const MainContent: React.FC = () => {
   const { isAuthenticated, role, activeNav } = useApp();
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('sidebar_collapsed') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const handleToggleCollapse = () => {
+    setIsSidebarCollapsed(prev => {
+      const next = !prev;
+      try {
+        localStorage.setItem('sidebar_collapsed', String(next));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isMobileMenuOpen) {
+        setIsMobileMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isMobileMenuOpen]);
 
   if (!isAuthenticated) {
     return (
@@ -98,31 +128,37 @@ const MainContent: React.FC = () => {
   };
 
   return (
-    <div className="flex h-screen w-full bg-slate-50 font-sans overflow-hidden" style={{ backgroundColor: '#F8FAFC' }}>
-      {/* High Density Left Sidebar */}
-      <Sidebar />
+    <div className="flex h-[100dvh] w-full bg-slate-50 font-sans overflow-hidden" style={{ backgroundColor: '#F8FAFC' }}>
+      {/* High Density Left Sidebar (Collapsible on desktop, Drawer on mobile) */}
+      <Sidebar
+        isMobileOpen={isMobileMenuOpen}
+        onCloseMobile={() => setIsMobileMenuOpen(false)}
+        isCollapsed={isSidebarCollapsed}
+        onToggleCollapse={handleToggleCollapse}
+      />
 
       {/* Main App Container */}
-      <main className="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
+      <main className="flex-1 flex flex-col min-w-0 h-[100dvh] overflow-hidden">
         {/* High Density Header */}
-        <Header />
+        <Header onOpenMobileMenu={() => setIsMobileMenuOpen(true)} />
 
         {/* Scrollable Main Content Viewport */}
-        <div className="p-4 md:p-6 space-y-6 flex-1 overflow-y-auto min-h-0">
+        <div className="p-3 sm:p-4 md:p-6 space-y-4 md:space-y-6 flex-1 overflow-y-auto overflow-x-hidden min-h-0">
           {role === 'super_admin' ? renderSuperAdminView() : renderMerchantView()}
         </div>
 
         {/* High Density Footer Status Bar */}
-        <footer className="h-8 bg-slate-100 border-t border-slate-200 flex items-center px-6 text-[10px] font-semibold text-slate-500 justify-between flex-shrink-0">
-          <div className="flex items-center gap-4">
-            <span className="flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse"></span>
+        <footer className="h-8 bg-slate-100 border-t border-slate-200 flex items-center px-3 sm:px-6 gap-2 text-[10px] font-semibold text-slate-500 justify-between flex-shrink-0">
+          <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+            <span className="flex items-center gap-1.5 whitespace-nowrap">
+              <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse flex-shrink-0"></span>
               Core Engine: Operational
             </span>
-            <span className="hidden sm:inline">Server Latency: 14ms</span>
+            <span className="hidden sm:inline whitespace-nowrap">Server Latency: 14ms</span>
           </div>
-          <div>
-            <span>© 2026 Expensy Platform Solutions v2.4.0-stable</span>
+          <div className="truncate">
+            <span className="hidden sm:inline">© 2026 Expensy Platform Solutions v2.4.0-stable</span>
+            <span className="sm:hidden">© 2026 Expensy</span>
           </div>
         </footer>
       </main>

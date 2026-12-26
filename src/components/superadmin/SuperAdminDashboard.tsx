@@ -114,21 +114,21 @@ export const SuperAdminDashboard: React.FC = () => {
 
       {/* Pending Branch Approval Alert Banner */}
       {branches.some(b => b.status === 'pending_approval' || b.approvalStatus === 'pending') && (
-        <div className="bg-amber-500 text-white p-4 rounded-2xl shadow-md flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-amber-600 rounded-xl">
+        <div className="bg-amber-500 text-white p-3.5 sm:p-4 rounded-2xl shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+          <div className="flex items-start sm:items-center gap-3 min-w-0">
+            <div className="p-2 bg-amber-600 rounded-xl shrink-0">
               <Clock className="w-5 h-5 text-white animate-pulse" />
             </div>
-            <div>
-              <h4 className="font-extrabold text-sm">New Branch Requests Pending Review</h4>
-              <p className="text-xs text-amber-100">
+            <div className="min-w-0">
+              <h4 className="font-extrabold text-sm leading-snug">New Branch Requests Pending Review</h4>
+              <p className="text-xs text-amber-100 leading-relaxed mt-0.5">
                 {branches.filter(b => b.status === 'pending_approval' || b.approvalStatus === 'pending').length} new branch location(s) submitted by merchants are awaiting Super Admin approval.
               </p>
             </div>
           </div>
           <button
             onClick={() => setActiveNav('merchants')}
-            className="px-4 py-2 bg-white text-amber-950 hover:bg-amber-50 font-black text-xs rounded-xl transition-colors shrink-0 shadow-xs cursor-pointer flex items-center gap-1"
+            className="w-full sm:w-auto justify-center px-4 py-2 bg-white text-amber-950 hover:bg-amber-50 font-black text-xs rounded-xl transition-colors shrink-0 shadow-xs cursor-pointer flex items-center gap-1"
           >
             Review Branches <ChevronRight className="w-4 h-4" />
           </button>
@@ -136,78 +136,78 @@ export const SuperAdminDashboard: React.FC = () => {
       )}
 
       {/* Row 1 & 2: High Density Summary Cards Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {/* TOTAL MERCHANTS */}
-        <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-sm hover:shadow-md transition-all relative overflow-hidden flex items-center justify-between group">
+        <div className="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200/90 shadow-sm hover:shadow-md transition-all relative overflow-hidden flex items-center justify-between gap-3 group">
           <div className="w-1.5 h-full bg-blue-600 absolute left-0 top-0 bottom-0 rounded-l-3xl"></div>
-          <div className="flex items-center gap-4 pl-1">
-            <div className="p-3.5 bg-gradient-to-br from-blue-500 to-indigo-600 text-white rounded-2xl shadow-md shadow-blue-500/20 shrink-0 group-hover:scale-105 transition-transform">
-              <Users className="w-6 h-6" />
+          <div className="flex items-center gap-3 sm:gap-4 pl-1 min-w-0 flex-1">
+            <div className="p-2.5 sm:p-3.5 bg-gradient-to-br from-blue-500 to-indigo-600 text-white rounded-2xl shadow-md shadow-blue-500/20 shrink-0 group-hover:scale-105 transition-transform">
+              <Users className="w-5 h-5 sm:w-6 sm:h-6" />
             </div>
             <div className="space-y-0.5 min-w-0">
-              <span className="text-slate-400 text-[11px] font-black uppercase tracking-wider block truncate">Total Merchants</span>
-              <span className="text-2xl lg:text-3xl font-black text-slate-900 leading-none tracking-tight">{totalMerchants}</span>
+              <span className="text-slate-400 text-[10px] sm:text-[11px] font-black uppercase tracking-wider block truncate">Total Merchants</span>
+              <span className="text-xl sm:text-2xl lg:text-3xl font-black text-slate-900 leading-none tracking-tight">{totalMerchants}</span>
             </div>
           </div>
-          <div>
-            <span className="text-emerald-800 text-[10px] font-extrabold bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full flex items-center gap-1 shadow-2xs">
+          <div className="shrink-0">
+            <span className="text-emerald-800 text-[10px] font-extrabold bg-emerald-50 border border-emerald-200 px-2 sm:px-2.5 py-1 rounded-full flex items-center gap-1 shadow-2xs whitespace-nowrap">
               ↗ 12% MoM
             </span>
           </div>
         </div>
 
         {/* TOTAL STORES */}
-        <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-sm hover:shadow-md transition-all relative overflow-hidden flex items-center justify-between group">
+        <div className="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200/90 shadow-sm hover:shadow-md transition-all relative overflow-hidden flex items-center justify-between gap-3 group">
           <div className="w-1.5 h-full bg-purple-600 absolute left-0 top-0 bottom-0 rounded-l-3xl"></div>
-          <div className="flex items-center gap-4 pl-1">
-            <div className="p-3.5 bg-gradient-to-br from-purple-500 to-pink-600 text-white rounded-2xl shadow-md shadow-purple-500/20 shrink-0 group-hover:scale-105 transition-transform">
-              <Store className="w-6 h-6" />
+          <div className="flex items-center gap-3 sm:gap-4 pl-1 min-w-0 flex-1">
+            <div className="p-2.5 sm:p-3.5 bg-gradient-to-br from-purple-500 to-pink-600 text-white rounded-2xl shadow-md shadow-purple-500/20 shrink-0 group-hover:scale-105 transition-transform">
+              <Store className="w-5 h-5 sm:w-6 sm:h-6" />
             </div>
             <div className="space-y-0.5 min-w-0">
-              <span className="text-slate-400 text-[11px] font-black uppercase tracking-wider block truncate">Total Stores</span>
-              <span className="text-2xl lg:text-3xl font-black text-slate-900 leading-none tracking-tight">{totalStores}</span>
+              <span className="text-slate-400 text-[10px] sm:text-[11px] font-black uppercase tracking-wider block truncate">Total Stores</span>
+              <span className="text-xl sm:text-2xl lg:text-3xl font-black text-slate-900 leading-none tracking-tight">{totalStores}</span>
             </div>
           </div>
-          <div>
-            <span className="text-purple-800 text-[10px] font-extrabold bg-purple-50 border border-purple-200 px-2.5 py-1 rounded-full shadow-2xs">
+          <div className="shrink-0">
+            <span className="text-purple-800 text-[10px] font-extrabold bg-purple-50 border border-purple-200 px-2 sm:px-2.5 py-1 rounded-full shadow-2xs whitespace-nowrap">
               2.6 / Merchant
             </span>
           </div>
         </div>
 
         {/* TOTAL FLYERS */}
-        <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-sm hover:shadow-md transition-all relative overflow-hidden flex items-center justify-between group">
+        <div className="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200/90 shadow-sm hover:shadow-md transition-all relative overflow-hidden flex items-center justify-between gap-3 group">
           <div className="w-1.5 h-full bg-emerald-600 absolute left-0 top-0 bottom-0 rounded-l-3xl"></div>
-          <div className="flex items-center gap-4 pl-1">
-            <div className="p-3.5 bg-gradient-to-br from-emerald-500 to-teal-600 text-white rounded-2xl shadow-md shadow-emerald-500/20 shrink-0 group-hover:scale-105 transition-transform">
-              <FileText className="w-6 h-6" />
+          <div className="flex items-center gap-3 sm:gap-4 pl-1 min-w-0 flex-1">
+            <div className="p-2.5 sm:p-3.5 bg-gradient-to-br from-emerald-500 to-teal-600 text-white rounded-2xl shadow-md shadow-emerald-500/20 shrink-0 group-hover:scale-105 transition-transform">
+              <FileText className="w-5 h-5 sm:w-6 sm:h-6" />
             </div>
             <div className="space-y-0.5 min-w-0">
-              <span className="text-slate-400 text-[11px] font-black uppercase tracking-wider block truncate">Total Flyers</span>
-              <span className="text-2xl lg:text-3xl font-black text-slate-900 leading-none tracking-tight">{totalFlyers}</span>
+              <span className="text-slate-400 text-[10px] sm:text-[11px] font-black uppercase tracking-wider block truncate">Total Flyers</span>
+              <span className="text-xl sm:text-2xl lg:text-3xl font-black text-slate-900 leading-none tracking-tight">{totalFlyers}</span>
             </div>
           </div>
-          <div>
-            <span className="text-emerald-800 text-[10px] font-extrabold bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full shadow-2xs">
+          <div className="shrink-0">
+            <span className="text-emerald-800 text-[10px] font-extrabold bg-emerald-50 border border-emerald-200 px-2 sm:px-2.5 py-1 rounded-full shadow-2xs whitespace-nowrap">
               Active Catalogs
             </span>
           </div>
         </div>
 
         {/* OUTSTANDING DUES */}
-        <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-sm hover:shadow-md transition-all relative overflow-hidden flex items-center justify-between group">
+        <div className="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200/90 shadow-sm hover:shadow-md transition-all relative overflow-hidden flex items-center justify-between gap-3 group">
           <div className="w-1.5 h-full bg-rose-600 absolute left-0 top-0 bottom-0 rounded-l-3xl"></div>
-          <div className="flex items-center gap-4 pl-1">
-            <div className="p-3.5 bg-gradient-to-br from-rose-500 to-red-600 text-white rounded-2xl shadow-md shadow-rose-500/20 shrink-0 group-hover:scale-105 transition-transform">
-              <AlertCircle className="w-6 h-6" />
+          <div className="flex items-center gap-3 sm:gap-4 pl-1 min-w-0 flex-1">
+            <div className="p-2.5 sm:p-3.5 bg-gradient-to-br from-rose-500 to-red-600 text-white rounded-2xl shadow-md shadow-rose-500/20 shrink-0 group-hover:scale-105 transition-transform">
+              <AlertCircle className="w-5 h-5 sm:w-6 sm:h-6" />
             </div>
             <div className="space-y-0.5 min-w-0">
-              <span className="text-slate-400 text-[11px] font-black uppercase tracking-wider block truncate">Outstanding Dues</span>
-              <span className="text-2xl lg:text-3xl font-black text-rose-600 leading-none tracking-tight">${totalOutstandingDues.toLocaleString()}</span>
+              <span className="text-slate-400 text-[10px] sm:text-[11px] font-black uppercase tracking-wider block truncate">Outstanding Dues</span>
+              <span className="text-xl sm:text-2xl lg:text-3xl font-black text-rose-600 leading-none tracking-tight">${totalOutstandingDues.toLocaleString()}</span>
             </div>
           </div>
-          <div>
-            <span className="text-rose-800 text-[10px] font-extrabold bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-full shadow-2xs">
+          <div className="shrink-0">
+            <span className="text-rose-800 text-[10px] font-extrabold bg-rose-50 border border-rose-200 px-2 sm:px-2.5 py-1 rounded-full shadow-2xs whitespace-nowrap">
               {expiredSubs} Overdue
             </span>
           </div>
@@ -215,86 +215,86 @@ export const SuperAdminDashboard: React.FC = () => {
       </div>
 
       {/* Row 2: Secondary Metrics Cards Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {/* TOTAL BRANCHES */}
-        <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-sm hover:shadow-md transition-all flex items-center justify-between group relative overflow-hidden">
+        <div className="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200/90 shadow-sm hover:shadow-md transition-all flex items-center justify-between gap-3 group relative overflow-hidden">
           <div className="w-1.5 h-full bg-cyan-600 absolute left-0 top-0 bottom-0 rounded-l-3xl"></div>
-          <div className="flex items-center gap-4 pl-1">
-            <div className="p-3.5 bg-gradient-to-br from-cyan-500 to-blue-600 text-white rounded-2xl shadow-md shadow-cyan-500/20 shrink-0 group-hover:scale-105 transition-transform">
-              <GitBranch className="w-6 h-6" />
+          <div className="flex items-center gap-3 sm:gap-4 pl-1 min-w-0 flex-1">
+            <div className="p-2.5 sm:p-3.5 bg-gradient-to-br from-cyan-500 to-blue-600 text-white rounded-2xl shadow-md shadow-cyan-500/20 shrink-0 group-hover:scale-105 transition-transform">
+              <GitBranch className="w-5 h-5 sm:w-6 sm:h-6" />
             </div>
             <div className="space-y-0.5 min-w-0">
-              <span className="text-[11px] font-black text-slate-400 uppercase tracking-wider block truncate">Total Branches</span>
-              <span className="text-2xl font-black text-slate-900 leading-none tracking-tight">{totalBranches}</span>
+              <span className="text-[10px] sm:text-[11px] font-black text-slate-400 uppercase tracking-wider block truncate">Total Branches</span>
+              <span className="text-xl sm:text-2xl font-black text-slate-900 leading-none tracking-tight">{totalBranches}</span>
             </div>
           </div>
-          <span className="text-cyan-800 text-[10px] font-extrabold bg-cyan-50 border border-cyan-200 px-2.5 py-1 rounded-full shadow-2xs">
+          <span className="text-cyan-800 text-[10px] font-extrabold bg-cyan-50 border border-cyan-200 px-2 sm:px-2.5 py-1 rounded-full shadow-2xs shrink-0 whitespace-nowrap">
             Locations
           </span>
         </div>
 
         {/* ACTIVE SUBSCRIPTIONS */}
-        <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-sm hover:shadow-md transition-all flex items-center justify-between group relative overflow-hidden">
+        <div className="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200/90 shadow-sm hover:shadow-md transition-all flex items-center justify-between gap-3 group relative overflow-hidden">
           <div className="w-1.5 h-full bg-violet-600 absolute left-0 top-0 bottom-0 rounded-l-3xl"></div>
-          <div className="flex items-center gap-4 pl-1">
-            <div className="p-3.5 bg-gradient-to-br from-violet-500 to-purple-600 text-white rounded-2xl shadow-md shadow-violet-500/20 shrink-0 group-hover:scale-105 transition-transform">
-              <CreditCard className="w-6 h-6" />
+          <div className="flex items-center gap-3 sm:gap-4 pl-1 min-w-0 flex-1">
+            <div className="p-2.5 sm:p-3.5 bg-gradient-to-br from-violet-500 to-purple-600 text-white rounded-2xl shadow-md shadow-violet-500/20 shrink-0 group-hover:scale-105 transition-transform">
+              <CreditCard className="w-5 h-5 sm:w-6 sm:h-6" />
             </div>
             <div className="space-y-0.5 min-w-0">
-              <span className="text-[11px] font-black text-slate-400 uppercase tracking-wider block truncate">Active Subscriptions</span>
-              <span className="text-2xl font-black text-slate-900 leading-none tracking-tight">{activeSubs}</span>
+              <span className="text-[10px] sm:text-[11px] font-black text-slate-400 uppercase tracking-wider block truncate">Active Subscriptions</span>
+              <span className="text-xl sm:text-2xl font-black text-slate-900 leading-none tracking-tight">{activeSubs}</span>
             </div>
           </div>
-          <span className="text-violet-800 text-[10px] font-extrabold bg-violet-50 border border-violet-200 px-2.5 py-1 rounded-full shadow-2xs">
+          <span className="text-violet-800 text-[10px] font-extrabold bg-violet-50 border border-violet-200 px-2 sm:px-2.5 py-1 rounded-full shadow-2xs shrink-0 whitespace-nowrap">
             Compliant
           </span>
         </div>
 
         {/* OVERDUE / SUSPENDED */}
-        <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-sm hover:shadow-md transition-all flex items-center justify-between group relative overflow-hidden">
+        <div className="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200/90 shadow-sm hover:shadow-md transition-all flex items-center justify-between gap-3 group relative overflow-hidden">
           <div className="w-1.5 h-full bg-amber-600 absolute left-0 top-0 bottom-0 rounded-l-3xl"></div>
-          <div className="flex items-center gap-4 pl-1">
-            <div className="p-3.5 bg-gradient-to-br from-amber-500 to-orange-600 text-white rounded-2xl shadow-md shadow-amber-500/20 shrink-0 group-hover:scale-105 transition-transform">
-              <Clock className="w-6 h-6" />
+          <div className="flex items-center gap-3 sm:gap-4 pl-1 min-w-0 flex-1">
+            <div className="p-2.5 sm:p-3.5 bg-gradient-to-br from-amber-500 to-orange-600 text-white rounded-2xl shadow-md shadow-amber-500/20 shrink-0 group-hover:scale-105 transition-transform">
+              <Clock className="w-5 h-5 sm:w-6 sm:h-6" />
             </div>
             <div className="space-y-0.5 min-w-0">
-              <span className="text-[11px] font-black text-slate-400 uppercase tracking-wider block truncate">Overdue / Suspended</span>
-              <span className="text-2xl font-black text-amber-600 leading-none tracking-tight">{expiredSubs}</span>
+              <span className="text-[10px] sm:text-[11px] font-black text-slate-400 uppercase tracking-wider block truncate">Overdue / Suspended</span>
+              <span className="text-xl sm:text-2xl font-black text-amber-600 leading-none tracking-tight">{expiredSubs}</span>
             </div>
           </div>
-          <span className="text-amber-800 text-[10px] font-extrabold bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-full shadow-2xs">
+          <span className="text-amber-800 text-[10px] font-extrabold bg-amber-50 border border-amber-200 px-2 sm:px-2.5 py-1 rounded-full shadow-2xs shrink-0 whitespace-nowrap">
             Review
           </span>
         </div>
 
         {/* TOTAL REVENUE SETTLED */}
-        <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-sm hover:shadow-md transition-all flex items-center justify-between group relative overflow-hidden">
+        <div className="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200/90 shadow-sm hover:shadow-md transition-all flex items-center justify-between gap-3 group relative overflow-hidden">
           <div className="w-1.5 h-full bg-emerald-600 absolute left-0 top-0 bottom-0 rounded-l-3xl"></div>
-          <div className="flex items-center gap-4 pl-1">
-            <div className="p-3.5 bg-gradient-to-br from-emerald-600 to-teal-700 text-white rounded-2xl shadow-md shadow-emerald-600/20 shrink-0 group-hover:scale-105 transition-transform">
-              <TrendingUp className="w-6 h-6" />
+          <div className="flex items-center gap-3 sm:gap-4 pl-1 min-w-0 flex-1">
+            <div className="p-2.5 sm:p-3.5 bg-gradient-to-br from-emerald-600 to-teal-700 text-white rounded-2xl shadow-md shadow-emerald-600/20 shrink-0 group-hover:scale-105 transition-transform">
+              <TrendingUp className="w-5 h-5 sm:w-6 sm:h-6" />
             </div>
             <div className="space-y-0.5 min-w-0">
-              <span className="text-[11px] font-black text-slate-400 uppercase tracking-wider block truncate">Total Revenue Settled</span>
-              <span className="text-2xl font-black text-emerald-600 leading-none tracking-tight">${totalPaymentsCollected.toLocaleString()}</span>
+              <span className="text-[10px] sm:text-[11px] font-black text-slate-400 uppercase tracking-wider block truncate">Total Revenue Settled</span>
+              <span className="text-xl sm:text-2xl font-black text-emerald-600 leading-none tracking-tight">${totalPaymentsCollected.toLocaleString()}</span>
             </div>
           </div>
-          <span className="text-emerald-800 text-[10px] font-extrabold bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full shadow-2xs">
+          <span className="text-emerald-800 text-[10px] font-extrabold bg-emerald-50 border border-emerald-200 px-2 sm:px-2.5 py-1 rounded-full shadow-2xs shrink-0 whitespace-nowrap">
             Settled
           </span>
         </div>
       </div>
 
       {/* Row 3: Financial Chart & Category Spread */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
         {/* Merchant Financial Breakdown Chart */}
-        <div className="lg:col-span-2 p-6 bg-white rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-            <div className="space-y-0.5">
+        <div className="lg:col-span-2 p-4 sm:p-6 bg-white rounded-3xl border border-slate-200/80 shadow-xs space-y-4 min-w-0">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            <div className="space-y-0.5 min-w-0">
               <h3 className="text-base font-black text-slate-900">Merchant Financial Ledger</h3>
               <p className="text-xs text-slate-400 font-medium">Paid amount vs outstanding dues per merchant account</p>
             </div>
-            <div className="flex items-center gap-4">
+            <div className="flex items-center justify-between sm:justify-end gap-3 sm:gap-4 flex-wrap">
               <div className="flex items-center gap-3">
                 <span className="flex items-center gap-1.5 text-[10px] font-black uppercase text-slate-500 tracking-wider">
                   <span className="w-2.5 h-2.5 rounded-full bg-[#1E62EC] inline-block"></span> Paid
@@ -312,7 +312,7 @@ export const SuperAdminDashboard: React.FC = () => {
             </div>
           </div>
 
-          <div className="h-64">
+          <div className="h-64 w-full min-w-0">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartPaymentData} barGap={4}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
@@ -329,13 +329,13 @@ export const SuperAdminDashboard: React.FC = () => {
         </div>
 
         {/* Category Distribution Pie Chart with centered total label */}
-        <div className="p-6 bg-white rounded-3xl border border-slate-200/80 shadow-xs flex flex-col justify-between space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-            <div className="space-y-0.5">
+        <div className="p-4 sm:p-6 bg-white rounded-3xl border border-slate-200/80 shadow-xs flex flex-col justify-between space-y-4 min-w-0">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-4">
+            <div className="space-y-0.5 min-w-0">
               <h3 className="text-base font-black text-slate-900">Flyers Category Spread</h3>
               <p className="text-xs text-slate-400 font-medium">Distribution of promotional catalogs across industries</p>
             </div>
-            <select className="bg-slate-50 text-slate-700 py-1 px-2.5 rounded-lg text-[10px] font-bold border border-slate-200 focus:outline-none cursor-pointer">
+            <select className="self-start sm:self-auto bg-slate-50 text-slate-700 py-1 px-2.5 rounded-lg text-[10px] font-bold border border-slate-200 focus:outline-none cursor-pointer shrink-0">
               <option>This Month</option>
               <option>Last Month</option>
             </select>
@@ -387,7 +387,7 @@ export const SuperAdminDashboard: React.FC = () => {
 
       {/* Row 4: Merchant Registry Table Section */}
       <div className="bg-white rounded-3xl border border-slate-200/90 shadow-md flex flex-col overflow-hidden">
-        <div className="p-6 border-b border-slate-100 bg-gradient-to-r from-slate-50 via-white to-blue-50/20 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div className="p-4 sm:p-6 border-b border-slate-100 bg-gradient-to-r from-slate-50 via-white to-blue-50/20 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2.5">
               <div className="p-2 bg-blue-100 text-blue-700 rounded-xl">
@@ -524,11 +524,11 @@ export const SuperAdminDashboard: React.FC = () => {
             </tbody>
           </table>
         </div>
-        <div className="p-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between px-6 text-xs text-slate-500 font-bold">
+        <div className="p-4 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 px-4 sm:px-6 text-xs text-slate-500 font-bold">
           <span>Showing <strong className="text-slate-900 font-black">{filteredMerchants.length}</strong> of <strong className="text-slate-900 font-black">{merchants.length}</strong> registered merchants</span>
           <button
             onClick={() => setActiveNav('merchants')}
-            className="text-[#1E62EC] hover:text-blue-800 font-black hover:underline transition-all flex items-center gap-1"
+            className="text-[#1E62EC] hover:text-blue-800 font-black hover:underline transition-all flex items-center gap-1 cursor-pointer"
           >
             Manage All Merchants →
           </button>
@@ -536,51 +536,51 @@ export const SuperAdminDashboard: React.FC = () => {
       </div>
 
       {/* Row 5: Screenshot Layout Footer Status Bar (Fully implemented & live!) */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 pt-2">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 pt-2">
         {/* Calendar Card */}
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs flex items-center gap-3.5">
-          <div className="p-3 bg-blue-50 text-blue-600 rounded-2xl flex-shrink-0">
-            <Calendar className="w-5 h-5" />
+        <div className="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200/80 shadow-2xs flex items-center gap-2.5 sm:gap-3.5 min-w-0">
+          <div className="p-2.5 sm:p-3 bg-blue-50 text-blue-600 rounded-2xl flex-shrink-0">
+            <Calendar className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
-          <div className="space-y-0.5">
+          <div className="space-y-0.5 min-w-0">
             <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none">Today</div>
-            <div className="text-xs font-black text-slate-900">{currentDate}</div>
+            <div className="text-xs font-black text-slate-900 truncate">{currentDate}</div>
           </div>
         </div>
 
         {/* Current Time Card */}
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs flex items-center gap-3.5">
-          <div className="p-3 bg-blue-50 text-blue-600 rounded-2xl flex-shrink-0">
-            <Clock className="w-5 h-5" />
+        <div className="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200/80 shadow-2xs flex items-center gap-2.5 sm:gap-3.5 min-w-0">
+          <div className="p-2.5 sm:p-3 bg-blue-50 text-blue-600 rounded-2xl flex-shrink-0">
+            <Clock className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
-          <div className="space-y-0.5">
+          <div className="space-y-0.5 min-w-0">
             <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none">Current Time</div>
-            <div className="text-xs font-black text-slate-900">{currentTime}</div>
+            <div className="text-xs font-black text-slate-900 truncate">{currentTime}</div>
           </div>
         </div>
 
         {/* System Status Card */}
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs flex items-center gap-3.5">
-          <div className="p-3 bg-blue-50 text-blue-600 rounded-2xl flex-shrink-0">
-            <Database className="w-5 h-5" />
+        <div className="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200/80 shadow-2xs flex items-center gap-2.5 sm:gap-3.5 min-w-0">
+          <div className="p-2.5 sm:p-3 bg-blue-50 text-blue-600 rounded-2xl flex-shrink-0">
+            <Database className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
-          <div className="space-y-0.5">
+          <div className="space-y-0.5 min-w-0">
             <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none">System Status</div>
-            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-emerald-100 text-emerald-800 text-[9px] font-black uppercase rounded-md tracking-wider">
-              <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse"></span>
-              All Systems Operational
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-emerald-100 text-emerald-800 text-[9px] font-black uppercase rounded-md tracking-wider max-w-full truncate">
+              <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse shrink-0"></span>
+              <span className="truncate">Operational</span>
             </span>
           </div>
         </div>
 
         {/* Logged in as Card */}
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs flex items-center gap-3.5">
-          <div className="p-3 bg-blue-50 text-blue-600 rounded-2xl flex-shrink-0">
-            <User className="w-5 h-5" />
+        <div className="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200/80 shadow-2xs flex items-center gap-2.5 sm:gap-3.5 min-w-0">
+          <div className="p-2.5 sm:p-3 bg-blue-50 text-blue-600 rounded-2xl flex-shrink-0">
+            <User className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
-          <div className="space-y-0.5">
+          <div className="space-y-0.5 min-w-0">
             <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none">Logged In As</div>
-            <div className="text-xs font-black text-slate-900">Super Administrator</div>
+            <div className="text-xs font-black text-slate-900 truncate">Super Administrator</div>
           </div>
         </div>
       </div>
