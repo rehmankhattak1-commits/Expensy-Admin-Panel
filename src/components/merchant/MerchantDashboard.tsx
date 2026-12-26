@@ -4,6 +4,7 @@ import { StatusBadge } from '../common/StatusBadge';
 import { FlyerPreviewModal } from '../common/FlyerPreviewModal';
 import { Flyer } from '../../types';
 import { downloadEngagementPdfReport, EngagementReportRow } from '../../utils/pdfReport';
+import { isPdfFlyerAsset } from '../../utils/flyerUtils';
 import {
   Store,
   GitBranch,
@@ -732,7 +733,18 @@ export const MerchantDashboard: React.FC = () => {
               <div key={f.id} className="rounded-2xl border border-slate-200/80 overflow-hidden bg-white shadow-xs hover:shadow-md transition-all flex flex-col justify-between group">
                 <div>
                   <div className="relative aspect-[4/3] bg-slate-100 overflow-hidden">
-                    <img src={f.image} alt={f.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                    {isPdfFlyerAsset(f.image) ? (
+                      <div className="w-full h-full bg-gradient-to-br from-rose-50 via-white to-blue-50 flex flex-col items-center justify-center p-4 text-center">
+                        <div className="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 border border-rose-200 flex items-center justify-center mb-1.5">
+                          <FileText className="w-6 h-6" />
+                        </div>
+                        <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-extrabold uppercase tracking-wide">
+                          PDF Flyer
+                        </span>
+                      </div>
+                    ) : (
+                      <img src={f.image} alt={f.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                    )}
                     <span className="absolute top-2 right-2 px-2.5 py-0.5 bg-blue-600 text-white text-[10px] font-black rounded-full shadow-xs">
                       {f.discountPercentage}% OFF
                     </span>

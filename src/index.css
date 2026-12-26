@@ -1,39 +1,134 @@
 @import "tailwindcss";
 
-@layer utilities {
-  .btn-primary {
-    background-color: #4285F4 !important;
-    color: #ffffff !important;
+@theme {
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  /* Standardized readable SaaS type scale */
+  --text-xs: 0.8125rem;          /* 13px (up from 12px for comfortable reading) */
+  --text-xs--line-height: 1.25rem;
+  --text-sm: 0.875rem;           /* 14px */
+  --text-sm--line-height: 1.375rem;
+  --text-base: 1rem;             /* 16px */
+  --text-base--line-height: 1.5rem;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    font-size: 16px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    color: #0F172A;
+    background-color: #F6F8FB;
   }
-  .btn-primary:hover {
-    background-color: #3367D6 !important;
+
+  body {
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    color: #0F172A;
+    background-color: #F6F8FB;
+  }
+
+  /* Standardized form controls across all Super Admin & Merchant pages */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  select,
+  textarea {
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    line-height: 1.4;
+  }
+
+  /* Standardized table readability across all lists & reports */
+  table th {
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+    font-weight: 600;
+  }
+
+  table td {
+    font-size: 0.84375rem;
+    line-height: 1.4;
+  }
+
+  /* Clean subtle scrollbars */
+  ::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #CBD5E1;
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #94A3B8;
   }
 }
 
-/* Force primary background color #4285F4 across all admin & merchant buttons */
+/* Global minimum readability floor: lifts cramped micro-text on all pages */
+.text-\[9px\] {
+  font-size: 0.6875rem !important;  /* 11px floor */
+  line-height: 1rem !important;
+}
+
+.text-\[10px\] {
+  font-size: 0.75rem !important;    /* 12px floor */
+  line-height: 1.1rem !important;
+}
+
+.text-\[11px\] {
+  font-size: 0.8125rem !important;  /* 13px floor */
+  line-height: 1.2rem !important;
+}
+
+/* Soften overly heavy 900 weights into refined executive 700/800 weights */
+.font-black {
+  font-weight: 700 !important;
+}
+
+.font-extrabold {
+  font-weight: 700 !important;
+}
+
+/* Crisp tabular alignment for KPI figures & numeric columns */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@layer utilities {
+  .btn-primary {
+    background-color: #2563EB;
+    color: #ffffff;
+  }
+  .btn-primary:hover {
+    background-color: #1D4ED8;
+  }
+}
+
+/* Harmonized primary blue action buttons (preserves semantic emerald/amber/rose) */
 button.bg-blue-600,
 button.bg-blue-700,
 button.bg-indigo-600,
 button.bg-indigo-700,
-button.bg-emerald-600,
-button.bg-amber-600,
 .bg-blue-600,
 .bg-blue-700,
 .bg-indigo-600,
 .bg-indigo-700 {
-  background-color: #4285F4 !important;
+  background-color: #2563EB;
 }
 
 button.bg-blue-600:hover,
 button.bg-blue-700:hover,
 button.bg-indigo-600:hover,
 button.bg-indigo-700:hover,
-button.bg-emerald-600:hover,
-button.bg-amber-600:hover,
 .bg-blue-600:hover,
 .bg-blue-700:hover,
 .bg-indigo-600:hover,
 .bg-indigo-700:hover {
-  background-color: #3367D6 !important;
+  background-color: #1D4ED8;
 }
-

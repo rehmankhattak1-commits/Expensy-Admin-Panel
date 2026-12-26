@@ -59,7 +59,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileMenu }) => {
     profile: 'Business Profile',
   };
 
-  const currentTitle = navTitles[activeNav] || 'Expensy Control Center';
+  const currentTitle = navTitles[activeNav] || 'Xamate Control Center';
 
   return (
     <header className="h-16 bg-white border-b border-slate-200 flex items-center justify-between gap-2 px-3 sm:px-4 md:px-8 flex-shrink-0 z-30">
@@ -74,13 +74,9 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileMenu }) => {
         >
           <Menu className="w-5 h-5" />
         </button>
-        <h1 className="text-sm sm:text-lg md:text-xl font-bold text-slate-800 tracking-tight truncate">
+        <h1 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight truncate">
           {currentTitle}
         </h1>
-        <div className="px-2 py-0.5 bg-purple-50 text-purple-700 text-[10px] font-bold uppercase tracking-wider rounded border border-purple-100 hidden xl:flex items-center gap-1 flex-shrink-0">
-          <ShieldCheck className="w-3 h-3 text-purple-600" />
-          {role === 'super_admin' ? 'SUPER ADMIN MODE' : 'Merchant Portal'}
-        </div>
         {role === 'merchant' && currentUser?.role === 'super_admin' && (
           <button
             id="btn-header-switch-admin"
@@ -226,7 +222,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileMenu }) => {
         <button
           id="btn-reset-demo"
           onClick={() => {
-            if (window.confirm('Reset all Expensy data to original state?')) {
+            if (window.confirm('Reset all Xamate data to original state?')) {
               resetToDemoData();
             }
           }}

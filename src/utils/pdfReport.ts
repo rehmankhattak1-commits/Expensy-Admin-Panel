@@ -184,7 +184,7 @@ const buildPdfBlob = (payload: EngagementReportPayload): Blob => {
   const rowHeight = 18;
   payload.rows.forEach((row, idx) => {
     if (cursorY - rowHeight < 52) {
-      stream += drawText(margin, 26, `${payload.businessName} - Expensy Catalog Analytics Report`, 7.5, 'F1', '0.50 0.56 0.65');
+      stream += drawText(margin, 26, `${payload.businessName} - Xamate Catalog Analytics Report`, 7.5, 'F1', '0.50 0.56 0.65');
       pageStreams.push(stream);
       stream = '';
       cursorY = pageHeight - 56;
@@ -206,7 +206,7 @@ const buildPdfBlob = (payload: EngagementReportPayload): Blob => {
 
   // Totals Footer Row
   if (cursorY - 22 < 52) {
-    stream += drawText(margin, 26, `${payload.businessName} - Expensy Catalog Analytics Report`, 7.5, 'F1', '0.50 0.56 0.65');
+    stream += drawText(margin, 26, `${payload.businessName} - Xamate Catalog Analytics Report`, 7.5, 'F1', '0.50 0.56 0.65');
     pageStreams.push(stream);
     stream = '';
     cursorY = pageHeight - 56;
@@ -216,7 +216,7 @@ const buildPdfBlob = (payload: EngagementReportPayload): Blob => {
   stream += drawText(colX[1], cursorY - 14, `Avg: ${payload.avgViews.toLocaleString()} / day`, 8, 'F2', '0.28 0.33 0.41');
   stream += drawText(colX[2], cursorY - 14, payload.totalViews.toLocaleString(), 8.5, 'F2', '0.12 0.38 0.93');
 
-  stream += drawText(margin, 26, `${payload.businessName} - Expensy Catalog Analytics Report`, 7.5, 'F1', '0.50 0.56 0.65');
+  stream += drawText(margin, 26, `${payload.businessName} - Xamate Catalog Analytics Report`, 7.5, 'F1', '0.50 0.56 0.65');
   pageStreams.push(stream);
 
   // Assemble PDF Objects
@@ -409,7 +409,7 @@ export const downloadMerchantWisePdfReport = (payload: MerchantWiseReportPayload
   const contentWidth = pageWidth - margin * 2;
   const cur = sanitizeCurrency(payload.currencySymbol);
   const today = new Date().toISOString().slice(0, 10);
-  const footerText = `Expensy Super Admin - ${payload.scopeLabel} Report (${today})`;
+  const footerText = `Xamate Super Admin - ${payload.scopeLabel} Report (${today})`;
 
   const pageStreams: string[] = [];
   let stream = '';
@@ -437,7 +437,7 @@ export const downloadMerchantWisePdfReport = (payload: MerchantWiseReportPayload
     pageHeight - 58,
     payload.isSingleMerchant
       ? `Merchant: ${payload.scopeLabel}  |  Plan: ${payload.merchants[0]?.plan || '-'}  |  Status: ${(payload.merchants[0]?.status || '-').toUpperCase()}`
-      : `Scope: ${payload.scopeLabel} (${payload.totalMerchants} Merchants)  |  Expensy Platform Analytics`,
+      : `Scope: ${payload.scopeLabel} (${payload.totalMerchants} Merchants)  |  Xamate Platform Analytics`,
     9.5,
     'F1',
     '0.78 0.85 0.96'
@@ -723,8 +723,8 @@ export const downloadMerchantWisePdfReport = (payload: MerchantWiseReportPayload
   const blob = assemblePdfBlob(pageStreams, pageWidth, pageHeight);
   const safeScope = toSafeSlug(payload.scopeLabel);
   const fileName = payload.isSingleMerchant
-    ? `expensy-merchant-report-${safeScope}-${today}.pdf`
-    : `expensy-merchant-wise-report-${today}.pdf`;
+    ? `xamate-merchant-report-${safeScope}-${today}.pdf`
+    : `xamate-merchant-wise-report-${today}.pdf`;
   triggerBlobDownload(blob, fileName);
 };
 
@@ -792,8 +792,8 @@ export const downloadMerchantWiseCsvReport = (
   const safeScope = toSafeSlug(scopeLabel);
   const fileName =
     rows.length === 1
-      ? `expensy-merchant-report-${safeScope}-${today}.csv`
-      : `expensy-merchant-wise-report-${today}.csv`;
+      ? `xamate-merchant-report-${safeScope}-${today}.csv`
+      : `xamate-merchant-wise-report-${today}.csv`;
   triggerBlobDownload(blob, fileName);
 };
 

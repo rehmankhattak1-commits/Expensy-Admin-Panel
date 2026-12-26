@@ -81,3 +81,28 @@ export const getFlyerExpiryStatus = (expiryDateStr: string, nowMs = Date.now()) 
     countdownText
   };
 };
+
+/**
+ * Checks whether a flyer asset source (data URL or path) represents a PDF document.
+ */
+export const isPdfFlyerAsset = (src?: string): boolean => {
+  if (!src) return false;
+  if (src.startsWith('data:application/pdf')) return true;
+  const cleanUrl = src.split('?')[0].split('#')[0].toLowerCase();
+  return cleanUrl.endsWith('.pdf');
+};
+
+/**
+ * Downloads a PDF flyer data URL or file safely without opening pop-up windows.
+ */
+export const downloadFlyerPdfAsset = (src: string, title = 'flyer'): void => {
+  if (!src) return;
+  const safeSlug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'flyer';
+  const link = document.createElement('a');
+  link.href = src;
+  link.download = `${safeSlug}.pdf`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+};
+

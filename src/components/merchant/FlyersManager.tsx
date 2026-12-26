@@ -4,7 +4,7 @@ import { Flyer } from '../../types';
 import { StatusBadge } from '../common/StatusBadge';
 import { Modal } from '../common/Modal';
 import { FlyerPreviewModal } from '../common/FlyerPreviewModal';
-import { getFlyerExpiryTimestamp, getFlyerAutoDeleteTimestamp } from '../../utils/flyerUtils';
+import { getFlyerExpiryTimestamp, getFlyerAutoDeleteTimestamp, isPdfFlyerAsset } from '../../utils/flyerUtils';
 import { ResponsiveContainer, AreaChart, Area, Tooltip } from 'recharts';
 import {
   FileText,
@@ -140,14 +140,18 @@ export const FlyersManager: React.FC = () => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
-      addToast('error', 'Please select a valid image file (PNG, JPG, WebP).');
+    const isPdf =
+      file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+    const isImage = file.type.startsWith('image/');
+
+    if (!isImage && !isPdf) {
+      addToast('error', 'Please select a valid image (PNG, JPG, WebP) or PDF file.');
       e.target.value = '';
       return;
     }
 
     if (file.size > 5 * 1024 * 1024) {
-      addToast('error', 'Image size must be less than 5 MB.');
+      addToast('error', 'File size must be less than 5 MB.');
       e.target.value = '';
       return;
     }
@@ -199,7 +203,7 @@ export const FlyersManager: React.FC = () => {
     e.preventDefault();
     if (!title || !storeId) return;
     if (!image) {
-      addToast('error', 'Please upload a flyer image or select a preset.');
+      addToast('error', 'Please upload a flyer image/PDF or select a preset.');
       return;
     }
 
@@ -430,9 +434,23 @@ export const FlyersManager: React.FC = () => {
                 className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col justify-between"
               >
                 <div>
-                  {/* Flyer Image Banner with Badges */}
+                  {/* Flyer Image / PDF Banner with Badges */}
                   <div className="relative aspect-[4/3] bg-slate-100 overflow-hidden group">
-                    <img src={f.image} alt={f.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                    {isPdfFlyerAsset(f.image) ? (
+                      <div className="w-full h-full bg-gradient-to-br from-rose-50 via-white to-blue-50 flex flex-col items-center justify-center p-4 text-center">
+                        <div className="w-14 h-14 rounded-2xl bg-rose-100 text-rose-600 border border-rose-200 flex items-center justify-center shadow-xs mb-2">
+                          <FileText className="w-7 h-7" />
+                        </div>
+                        <span className="px-2.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold tracking-wide uppercase">
+                          PDF Flyer
+                        </span>
+                        <span className="text-[11px] text-slate-500 mt-1 font-medium line-clamp-1">
+                          {f.title}
+                        </span>
+                      </div>
+                    ) : (
+                      <img src={f.image} alt={f.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                    )}
                     {f.discountPercentage > 0 && (
                       <span className="absolute top-2 right-2 px-2.5 py-0.5 bg-[#4285F4] text-white font-extrabold text-[11px] rounded-full shadow-md">
                         {f.discountPercentage}% OFF
@@ -632,14 +650,21 @@ export const FlyersManager: React.FC = () => {
 
               <div className="flex gap-3.5 items-center">
                 <div className="w-20 h-20 rounded-xl overflow-hidden bg-slate-800 shrink-0 border border-white/10 relative shadow-inner">
-                  <img
-                    src={image || flyerPresets[0]}
-                    alt="Preview"
-                    className="w-full h-full object-cover"
-                    onError={e => {
-                      (e.target as HTMLImageElement).src = flyerPresets[0];
-                    }}
-                  />
+                  {isPdfFlyerAsset(image) ? (
+                    <div className="w-full h-full bg-gradient-to-br from-rose-500/25 to-slate-800 flex flex-col items-center justify-center text-rose-200 gap-1">
+                      <FileText className="w-7 h-7" />
+                      <span className="text-[9px] font-black uppercase tracking-wider">PDF</span>
+                    </div>
+                  ) : (
+                    <img
+                      src={image || flyerPresets[0]}
+                      alt="Preview"
+                      className="w-full h-full object-cover"
+                      onError={e => {
+                        (e.target as HTMLImageElement).src = flyerPresets[0];
+                      }}
+                    />
+                  )}
                   {discountPercentage > 0 && (
                     <span className="absolute top-1 right-1 px-1.5 py-0.5 bg-[#4285F4] text-[9px] font-black rounded-md text-white">
                       -{discountPercentage}%
@@ -727,21 +752,21 @@ export const FlyersManager: React.FC = () => {
               </div>
             </div>
 
-            {/* Section 2: Upload Flyer Image & Presets */}
+            {/* Section 2: Upload Flyer Image / PDF & Presets */}
             <div className="space-y-2.5">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-1.5">
+              <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-1.5">
                 <span className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
                   <ImageIcon className="w-4 h-4 text-[#4285F4]" />
                   Upload Flyer
                 </span>
-                <span className="text-[10px] text-slate-400 font-medium">PNG, JPG, WebP supported</span>
+                <span className="text-[10px] text-slate-400 font-medium text-right">PNG, JPG, WebP, PDF supported</span>
               </div>
 
               <input
                 ref={fileInputRef}
                 id="input-flyer-image"
                 type="file"
-                accept="image/png,image/jpeg,image/webp,image/*"
+                accept="image/png,image/jpeg,image/webp,image/*,application/pdf,.pdf"
                 onChange={handleFlyerImageChange}
                 className="hidden"
               />
@@ -749,7 +774,14 @@ export const FlyersManager: React.FC = () => {
               <div className="p-3 rounded-xl border border-dashed border-slate-300 bg-slate-50 flex items-center gap-3">
                 <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-white border border-slate-200 flex items-center justify-center overflow-hidden shrink-0 shadow-2xs">
                   {image ? (
-                    <img src={image} alt="Flyer preview" className="w-full h-full object-cover" />
+                    isPdfFlyerAsset(image) ? (
+                      <div className="w-full h-full bg-rose-50 flex flex-col items-center justify-center text-rose-600 gap-0.5">
+                        <FileText className="w-6 h-6" />
+                        <span className="text-[9px] font-black uppercase tracking-wide">PDF</span>
+                      </div>
+                    ) : (
+                      <img src={image} alt="Flyer preview" className="w-full h-full object-cover" />
+                    )
                   ) : (
                     <ImageIcon className="w-6 h-6 text-slate-300" />
                   )}
@@ -764,7 +796,7 @@ export const FlyersManager: React.FC = () => {
                       className="px-3.5 py-2 bg-[#4285F4] hover:bg-[#3367D6] text-white text-xs font-bold rounded-xl transition-colors shadow-xs flex items-center gap-1.5 cursor-pointer"
                     >
                       <Upload className="w-3.5 h-3.5" />
-                      {image ? 'Change Image' : 'Upload Image'}
+                      {image ? 'Change File' : 'Upload Image / PDF'}
                     </button>
                     {image && (
                       <button
@@ -779,7 +811,11 @@ export const FlyersManager: React.FC = () => {
                     )}
                   </div>
                   <p className="text-[11px] text-slate-500 truncate">
-                    {imageFileName ? imageFileName : 'Select a flyer image from your device (max 5 MB)'}
+                    {imageFileName
+                      ? imageFileName
+                      : isPdfFlyerAsset(image)
+                        ? 'PDF flyer attached'
+                        : 'Select an image or PDF flyer from your device (max 5 MB)'}
                   </p>
                 </div>
               </div>

@@ -139,7 +139,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     return {
       name: role === 'super_admin' ? 'Alex Thorne' : 'Store Owner',
-      email: role === 'super_admin' ? 'admin@expensy.com' : 'merchant@expensy.com',
+      email: role === 'super_admin' ? 'admin@xamate.com' : 'merchant@xamate.com',
       role,
       merchantId: role === 'merchant' ? activeMerchantId : undefined
     };
@@ -202,7 +202,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [settings, setSettings] = useState<PlatformSettings>(() => {
     const saved = localStorage.getItem('expensy_settings');
-    return saved ? JSON.parse(saved) : INITIAL_SETTINGS;
+    if (!saved) return INITIAL_SETTINGS;
+    try {
+      const parsed = JSON.parse(saved) as PlatformSettings;
+      return {
+        ...parsed,
+        appName: parsed.appName === 'Expensy' ? 'Xamate' : parsed.appName,
+        supportEmail: parsed.supportEmail === 'support@expensy.app' ? 'support@xamate.app' : parsed.supportEmail
+      };
+    } catch {
+      return INITIAL_SETTINGS;
+    }
   });
 
   const [concernReports, setConcernReports] = useState<ConcernReport[]>(() => {
@@ -671,7 +681,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const user: AuthUser = {
       name: selectedRole === 'super_admin' ? 'Alex Thorne' : (foundMerchant?.ownerName || 'Store Owner'),
-      email: email || (selectedRole === 'super_admin' ? 'admin@expensy.com' : (foundMerchant?.email || 'merchant@expensy.com')),
+      email: email || (selectedRole === 'super_admin' ? 'admin@xamate.com' : (foundMerchant?.email || 'merchant@xamate.com')),
       role: selectedRole,
       merchantId: selectedRole === 'merchant' ? (targetMerchantId || activeMerchantId) : undefined
     };

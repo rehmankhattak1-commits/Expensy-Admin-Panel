@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { UserRole } from '../../types';
 import { motion, AnimatePresence } from 'motion/react';
-import { ExpensyLogo } from '../common/ExpensyLogo';
+import { XamateLogo } from '../common/XamateLogo';
 import { Modal } from '../common/Modal';
 import { 
   ShieldCheck, 
@@ -40,7 +40,7 @@ export const LoginPage: React.FC = () => {
       return 'admin123';
     }
   };
-  const [adminEmail, setAdminEmail] = useState('admin@expensy.com');
+  const [adminEmail, setAdminEmail] = useState('admin@xamate.com');
   const [adminPassword, setAdminPassword] = useState(() => getStoredAdminPassword());
 
   // Merchant Credentials
@@ -84,7 +84,7 @@ export const LoginPage: React.FC = () => {
     }
 
     if (resetRole === 'super_admin') {
-      if (cleaned !== 'admin@expensy.com' && cleaned !== adminEmail.trim().toLowerCase()) {
+      if (cleaned !== 'admin@xamate.com' && cleaned !== adminEmail.trim().toLowerCase()) {
         addToast('error', 'No Super Admin account found with that email.');
         return;
       }
@@ -185,7 +185,7 @@ export const LoginPage: React.FC = () => {
   };
 
   const handleQuickAdminLogin = () => {
-    login('super_admin', 'admin@expensy.com');
+    login('super_admin', 'admin@xamate.com');
   };
 
   const handleQuickMerchantLogin = (mId: string, email: string) => {
@@ -215,9 +215,9 @@ export const LoginPage: React.FC = () => {
           <div className="relative z-10 space-y-4 sm:space-y-6">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <ExpensyLogo className="w-10 h-10 sm:w-11 sm:h-11 shadow-xl shadow-blue-500/20" />
+                <XamateLogo className="w-10 h-10 sm:w-11 sm:h-11 shadow-xl shadow-blue-500/20" />
                 <div>
-                  <span className="text-lg sm:text-xl font-black text-white tracking-tight block leading-none">Expensy</span>
+                  <span className="text-lg sm:text-xl font-black text-white tracking-tight block leading-none">Xamate</span>
                   <span className="text-[10px] text-blue-400 font-bold uppercase tracking-wider block mt-1">Enterprise Catalog Engine</span>
                 </div>
               </div>
@@ -289,24 +289,24 @@ export const LoginPage: React.FC = () => {
           
           <div>
             {/* Header Switcher Tabs */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100">
+            <div className="space-y-4 pb-6 border-b border-slate-100">
               <div>
-                <h3 className="text-xl font-black text-slate-900 tracking-tight">Account Sign In</h3>
-                <p className="text-xs text-slate-500 mt-0.5">Select your role to access your portal</p>
+                <h3 className="text-2xl font-bold text-slate-900 tracking-tight">Sign In</h3>
+                <p className="text-sm text-slate-500 mt-1">Select your account type to continue</p>
               </div>
 
-              <div className="p-1 bg-slate-100 rounded-2xl grid grid-cols-2 sm:inline-flex items-center gap-1 border border-slate-200/80 w-full sm:w-auto shrink-0">
+              <div className="p-1 bg-slate-100 rounded-xl grid grid-cols-2 items-center gap-1 border border-slate-200/80 w-full">
                 <button
                   id="login-tab-superadmin"
                   type="button"
                   onClick={() => setActiveTab('super_admin')}
-                  className={`px-3 py-2 sm:py-1.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                  className={`px-3.5 py-2.5 rounded-lg text-sm font-semibold transition-all flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer ${
                     activeTab === 'super_admin'
-                      ? 'bg-white text-slate-900 shadow-sm border border-slate-200/80'
+                      ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
                       : 'text-slate-500 hover:text-slate-800'
                   }`}
                 >
-                  <ShieldCheck className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'super_admin' ? 'text-[#4285F4]' : 'text-slate-400'}`} />
+                  <ShieldCheck className={`w-4 h-4 shrink-0 ${activeTab === 'super_admin' ? 'text-[#2563EB]' : 'text-slate-400'}`} />
                   Super Admin
                 </button>
 
@@ -314,58 +314,27 @@ export const LoginPage: React.FC = () => {
                   id="login-tab-merchant"
                   type="button"
                   onClick={() => setActiveTab('merchant')}
-                  className={`px-3 py-2 sm:py-1.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                  className={`px-3.5 py-2.5 rounded-lg text-sm font-semibold transition-all flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer ${
                     activeTab === 'merchant'
-                      ? 'bg-white text-slate-900 shadow-sm border border-slate-200/80'
+                      ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
                       : 'text-slate-500 hover:text-slate-800'
                   }`}
                 >
-                  <Store className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'merchant' ? 'text-[#4285F4]' : 'text-slate-400'}`} />
+                  <Store className={`w-4 h-4 shrink-0 ${activeTab === 'merchant' ? 'text-[#2563EB]' : 'text-slate-400'}`} />
                   Merchant
                 </button>
               </div>
             </div>
 
-            {/* Dynamic Guidance Banner */}
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={activeTab}
-                initial={{ opacity: 0, y: -6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: 6 }}
-                transition={{ duration: 0.15 }}
-                className="mt-5 p-3.5 sm:p-4 rounded-2xl bg-blue-50/75 border border-blue-100 flex items-start gap-3"
-              >
-                <div className="p-2.5 rounded-xl bg-[#4285F4] text-white shrink-0 shadow-xs">
-                  {activeTab === 'super_admin' ? <Shield className="w-4 h-4" /> : <Building2 className="w-4 h-4" />}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <h4 className="text-xs sm:text-sm font-bold text-slate-900 leading-tight">
-                      {activeTab === 'super_admin' ? 'Super Admin Workspace' : 'Merchant Store Portal'}
-                    </h4>
-                    <span className="text-[10px] font-bold text-[#4285F4] bg-white px-2.5 py-0.5 rounded-full border border-blue-200 shadow-2xs whitespace-nowrap shrink-0">
-                      {activeTab === 'super_admin' ? 'Root Access' : selectedMerchant?.subscriptionPlan || 'Merchant'}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">
-                    {activeTab === 'super_admin'
-                      ? 'Full platform management, merchant setup & revenue analytics'
-                      : `Log into ${selectedMerchant?.businessName || 'your store account'}`}
-                  </p>
-                </div>
-              </motion.div>
-            </AnimatePresence>
-
             {/* Interactive Form */}
-            <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+            <form onSubmit={handleSubmit} className="mt-6 space-y-5">
               
               {/* SUPER ADMIN FIELDS */}
               {activeTab === 'super_admin' ? (
                 <>
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
-                      <Mail className="w-3.5 h-3.5 text-slate-400" /> Admin Email Address
+                    <label className="block text-sm font-semibold text-slate-700 mb-1.5 flex items-center gap-1.5">
+                      <Mail className="w-4 h-4 text-slate-400" /> Email Address
                     </label>
                     <input
                       id="input-admin-email"
@@ -373,14 +342,14 @@ export const LoginPage: React.FC = () => {
                       required
                       value={adminEmail}
                       onChange={e => setAdminEmail(e.target.value)}
-                      placeholder="admin@expensy.com"
-                      className="w-full px-3.5 py-3 sm:py-2.5 text-sm sm:text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#4285F4]/40 focus:border-[#4285F4] focus:outline-none bg-slate-50/70 font-medium text-slate-800 transition-all"
+                      placeholder="admin@xamate.com"
+                      className="w-full px-4 py-3 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#2563EB]/25 focus:border-[#2563EB] focus:outline-none bg-slate-50/70 font-medium text-slate-900 transition-all"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
-                      <Lock className="w-3.5 h-3.5 text-slate-400" /> Security Password
+                    <label className="block text-sm font-semibold text-slate-700 mb-1.5 flex items-center gap-1.5">
+                      <Lock className="w-4 h-4 text-slate-400" /> Password
                     </label>
                     <div className="relative">
                       <input
@@ -390,7 +359,7 @@ export const LoginPage: React.FC = () => {
                         value={adminPassword}
                         onChange={e => setAdminPassword(e.target.value)}
                         placeholder="••••••••"
-                        className="w-full px-3.5 py-3 sm:py-2.5 text-sm sm:text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#4285F4]/40 focus:border-[#4285F4] focus:outline-none bg-slate-50/70 font-medium text-slate-800 pr-10 transition-all"
+                        className="w-full px-4 py-3 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#2563EB]/25 focus:border-[#2563EB] focus:outline-none bg-slate-50/70 font-medium text-slate-900 pr-11 transition-all"
                       />
                       <button
                         type="button"
@@ -491,22 +460,22 @@ export const LoginPage: React.FC = () => {
               )}
 
               {/* Utility Row */}
-              <div className="flex items-center justify-between pt-1">
+              <div className="flex items-center justify-between pt-0.5">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={rememberMe}
                     onChange={e => setRememberMe(e.target.checked)}
-                    className="rounded text-[#4285F4] focus:ring-[#4285F4] w-3.5 h-3.5 cursor-pointer"
+                    className="rounded text-[#2563EB] focus:ring-[#2563EB] w-4 h-4 cursor-pointer"
                   />
-                  <span className="text-xs text-slate-600 font-medium">Keep me logged in</span>
+                  <span className="text-sm text-slate-600 font-medium">Keep me logged in</span>
                 </label>
 
                 <button
                   id="btn-forgot-password"
                   type="button"
                   onClick={handleOpenForgotPassword}
-                  className="text-xs font-bold text-[#4285F4] hover:underline cursor-pointer"
+                  className="text-sm font-semibold text-[#2563EB] hover:underline cursor-pointer"
                 >
                   Forgot password?
                 </button>
@@ -516,9 +485,9 @@ export const LoginPage: React.FC = () => {
               <button
                 id="btn-login-submit"
                 type="submit"
-                className="w-full py-3.5 sm:py-3 bg-[#4285F4] hover:bg-[#3367D6] active:scale-[0.99] text-white text-sm sm:text-xs font-bold rounded-2xl transition-all shadow-md shadow-blue-500/25 flex items-center justify-center gap-2 mt-2 cursor-pointer"
+                className="w-full py-3.5 bg-[#2563EB] hover:bg-[#1D4ED8] active:scale-[0.99] text-white text-sm font-semibold rounded-xl transition-all shadow-sm flex items-center justify-center gap-2 mt-2 cursor-pointer"
               >
-                <span>{activeTab === 'super_admin' ? 'Enter Super Admin Dashboard' : `Log In to ${selectedMerchant?.businessName || 'Portal'}`}</span>
+                <span>{activeTab === 'super_admin' ? 'Sign In to Admin Portal' : `Sign In to ${selectedMerchant?.businessName || 'Store Portal'}`}</span>
                 <ArrowRight className="w-4 h-4 shrink-0" />
               </button>
             </form>
@@ -546,7 +515,7 @@ export const LoginPage: React.FC = () => {
                   </div>
                   <div className="text-left min-w-0">
                     <p className="text-xs font-bold text-slate-900 group-hover:text-[#4285F4] transition-colors truncate">Alex Thorne</p>
-                    <p className="text-[11px] text-slate-500 truncate">Super Admin (admin@expensy.com)</p>
+                    <p className="text-[11px] text-slate-500 truncate">Super Admin (admin@xamate.com)</p>
                   </div>
                 </div>
                 <ChevronRight className="w-4 h-4 text-[#4285F4] group-hover:translate-x-0.5 transition-transform shrink-0" />
@@ -581,7 +550,7 @@ export const LoginPage: React.FC = () => {
 
           {/* Footer Info */}
           <div className="pt-3 flex items-center justify-between gap-2 text-[10px] sm:text-[11px] text-slate-400 border-t border-slate-100">
-            <span className="truncate">© 2026 Expensy Digital Catalog</span>
+            <span className="truncate">© 2026 Xamate Digital Catalog</span>
             <span className="font-mono text-[10px] whitespace-nowrap shrink-0">Portal Security v2.4</span>
           </div>
 
@@ -658,7 +627,7 @@ export const LoginPage: React.FC = () => {
                 required
                 value={resetIdentifier}
                 onChange={e => setResetIdentifier(e.target.value)}
-                placeholder={resetRole === 'super_admin' ? 'admin@expensy.com' : 'merchant@store.com'}
+                placeholder={resetRole === 'super_admin' ? 'admin@xamate.com' : 'merchant@store.com'}
                 className="w-full px-3.5 py-2.5 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#4285F4] focus:outline-none bg-slate-50/50 font-medium text-slate-800"
               />
             </div>

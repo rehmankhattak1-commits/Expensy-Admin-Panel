@@ -2,7 +2,8 @@ import React from 'react';
 import { Flyer } from '../../types';
 import { useApp } from '../../context/AppContext';
 import { Modal } from './Modal';
-import { Calendar, Clock, Tag, MapPin, Share2, Copy, Check, Ticket, Sparkles } from 'lucide-react';
+import { Calendar, Clock, Tag, MapPin, Share2, Copy, Check, Ticket, Sparkles, FileText, Download } from 'lucide-react';
+import { isPdfFlyerAsset, downloadFlyerPdfAsset } from '../../utils/flyerUtils';
 
 interface FlyerPreviewModalProps {
   flyer: Flyer | null;
@@ -35,7 +36,7 @@ export const FlyerPreviewModal: React.FC<FlyerPreviewModalProps> = ({ flyer, isO
       isOpen={isOpen}
       onClose={onClose}
       title="Mobile Flyer Preview"
-      subtitle="How shoppers see your flyer in the Expensy App"
+      subtitle="How shoppers see your flyer in the Xamate App"
       maxWidth="md"
     >
       {/* Phone Mockup Frame */}
@@ -63,17 +64,39 @@ export const FlyerPreviewModal: React.FC<FlyerPreviewModalProps> = ({ flyer, isO
               </div>
             </div>
             <span className="px-2 py-0.5 text-[10px] font-semibold bg-blue-100 text-[#4285F4] rounded-full border border-blue-200">
-              Expensy Deal
+              Xamate Deal
             </span>
           </div>
 
-          {/* Flyer Image Container */}
+          {/* Flyer Image / PDF Container */}
           <div className="relative aspect-[4/3] bg-slate-200 overflow-hidden group">
-            <img
-              src={flyer.image}
-              alt={flyer.title}
-              className="w-full h-full object-cover"
-            />
+            {isPdfFlyerAsset(flyer.image) ? (
+              <div className="w-full h-full bg-gradient-to-br from-rose-50 via-white to-blue-50 flex flex-col items-center justify-center p-5 text-center gap-2">
+                <div className="w-16 h-16 rounded-2xl bg-rose-100 text-rose-600 border border-rose-200 flex items-center justify-center shadow-sm">
+                  <FileText className="w-8 h-8" />
+                </div>
+                <span className="px-2.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold uppercase tracking-wider">
+                  PDF Flyer Catalog
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    downloadFlyerPdfAsset(flyer.image, flyer.title);
+                    addToast('success', 'PDF flyer downloaded!');
+                  }}
+                  className="mt-1 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Download PDF
+                </button>
+              </div>
+            ) : (
+              <img
+                src={flyer.image}
+                alt={flyer.title}
+                className="w-full h-full object-cover"
+              />
+            )}
             {flyer.discountPercentage > 0 && (
               <div className="absolute top-3 right-3 bg-gradient-to-r from-[#4285F4] to-blue-600 text-white font-extrabold text-sm px-3 py-1 rounded-full shadow-lg flex items-center gap-1 animate-pulse">
                 <Sparkles className="w-3.5 h-3.5" />

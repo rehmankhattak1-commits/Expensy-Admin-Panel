@@ -480,10 +480,10 @@ export const INITIAL_NOTIFICATIONS: AppNotification[] = [
 ];
 
 export const INITIAL_SETTINGS: PlatformSettings = {
-  appName: 'Expensy',
+  appName: 'Xamate',
   currencySymbol: '$',
   taxPercentage: 5,
-  supportEmail: 'support@expensy.app',
+  supportEmail: 'support@xamate.app',
   allowMerchantSelfRegistration: false,
   autoExpiryNotifications: true
 };

@@ -1,5 +1,5 @@
 /**
- * Expensy Admin Panel – Super Admin & Merchant
+ * Xamate Admin Panel – Super Admin & Merchant
  * Built with React, Tailwind CSS, Lucide Icons, and Recharts
  * Applied High Density Design Theme
  */
@@ -128,8 +128,8 @@ const MainContent: React.FC = () => {
   };
 
   return (
-    <div className="flex h-[100dvh] w-full bg-slate-50 font-sans overflow-hidden" style={{ backgroundColor: '#F8FAFC' }}>
-      {/* High Density Left Sidebar (Collapsible on desktop, Drawer on mobile) */}
+    <div className="flex h-[100dvh] w-full bg-[#F6F8FB] font-sans overflow-hidden text-slate-900">
+      {/* Left Sidebar (Collapsible on desktop, Drawer on mobile) */}
       <Sidebar
         isMobileOpen={isMobileMenuOpen}
         onCloseMobile={() => setIsMobileMenuOpen(false)}
@@ -139,27 +139,18 @@ const MainContent: React.FC = () => {
 
       {/* Main App Container */}
       <main className="flex-1 flex flex-col min-w-0 h-[100dvh] overflow-hidden">
-        {/* High Density Header */}
+        {/* Top Header */}
         <Header onOpenMobileMenu={() => setIsMobileMenuOpen(true)} />
 
         {/* Scrollable Main Content Viewport */}
-        <div className="p-3 sm:p-4 md:p-6 space-y-4 md:space-y-6 flex-1 overflow-y-auto overflow-x-hidden min-h-0">
+        <div className="p-4 sm:p-6 lg:p-7 space-y-6 flex-1 overflow-y-auto overflow-x-hidden min-h-0">
           {role === 'super_admin' ? renderSuperAdminView() : renderMerchantView()}
         </div>
 
-        {/* High Density Footer Status Bar */}
-        <footer className="h-8 bg-slate-100 border-t border-slate-200 flex items-center px-3 sm:px-6 gap-2 text-[10px] font-semibold text-slate-500 justify-between flex-shrink-0">
-          <div className="flex items-center gap-3 sm:gap-4 min-w-0">
-            <span className="flex items-center gap-1.5 whitespace-nowrap">
-              <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse flex-shrink-0"></span>
-              Core Engine: Operational
-            </span>
-            <span className="hidden sm:inline whitespace-nowrap">Server Latency: 14ms</span>
-          </div>
-          <div className="truncate">
-            <span className="hidden sm:inline">© 2026 Expensy Platform Solutions v2.4.0-stable</span>
-            <span className="sm:hidden">© 2026 Expensy</span>
-          </div>
+        {/* Clean Minimal Footer */}
+        <footer className="h-10 bg-white border-t border-slate-200/80 flex items-center px-4 sm:px-6 lg:px-7 text-xs font-medium text-slate-500 justify-between flex-shrink-0">
+          <span className="truncate">© 2026 Xamate. All rights reserved.</span>
+          <span className="hidden sm:inline text-slate-400">Admin & Merchant Portal</span>
         </footer>
       </main>
 

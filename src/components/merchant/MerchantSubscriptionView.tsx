@@ -284,7 +284,7 @@ export const MerchantSubscriptionView: React.FC = () => {
           <div className="p-4 bg-blue-50/40 border border-blue-100/50 rounded-2xl flex items-center gap-3">
             <Shield className="w-5 h-5 text-[#1E62EC] shrink-0" />
             <p className="text-[11px] text-slate-600 font-medium leading-tight">
-              Your subscription and payments are secured via modern AES encryption standards. If you have inquiries regarding outstanding payments, contact the super admin at support@expensy.com.
+              Your subscription and payments are secured via modern AES encryption standards. If you have inquiries regarding outstanding payments, contact the super admin at support@xamate.com.
             </p>
           </div>
 
@@ -305,7 +305,7 @@ export const MerchantSubscriptionView: React.FC = () => {
             {/* Card Header */}
             <div className="flex items-start justify-between relative z-10">
               <div className="space-y-1">
-                <span className="text-[10px] uppercase font-black tracking-widest opacity-75">Expensy Store Pass</span>
+                <span className="text-[10px] uppercase font-black tracking-widest opacity-75">Xamate Store Pass</span>
                 <h3 className="text-lg font-black tracking-tight">{activeMerchant.subscriptionPlan} Tier</h3>
               </div>
               <div className="p-2 bg-white/15 backdrop-blur-md rounded-xl border border-white/20">
