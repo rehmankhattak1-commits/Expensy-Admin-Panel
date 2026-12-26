@@ -175,6 +175,9 @@ export interface ConcernReport {
 export interface PlatformSettings {
   appName: string;
   currencySymbol: string;
+  currencyCode?: string;
+  currencyCountry?: string;
+  autoDetectCurrency?: boolean;
   taxPercentage: number;
   supportEmail: string;
   allowMerchantSelfRegistration: boolean;

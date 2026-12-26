@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import { formatMoney } from '../../utils/geoCurrency';
 import { useApp } from '../../context/AppContext';
 import { StatusBadge } from '../common/StatusBadge';
 import { 
@@ -17,7 +18,7 @@ import {
 } from 'lucide-react';
 
 export const MerchantSubscriptionView: React.FC = () => {
-  const { activeMerchant, stores, plans, flyers, branches, addToast } = useApp();
+  const { activeMerchant, stores, plans, flyers, branches, settings, addToast } = useApp();
   const [selectedStoreId, setSelectedStoreId] = useState<string | null>(null);
   const branchesSectionRef = useRef<HTMLDivElement>(null);
 
@@ -348,11 +349,11 @@ export const MerchantSubscriptionView: React.FC = () => {
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div className="p-3 bg-emerald-50/50 border border-emerald-100 rounded-2xl">
                 <span className="text-slate-400 font-bold block text-[10px] uppercase">Paid Amount</span>
-                <span className="text-sm font-black text-emerald-600 mt-1 block">${activeMerchant.paidAmount}</span>
+                <span className="text-sm font-black text-emerald-600 mt-1 block">{formatMoney(activeMerchant.paidAmount, settings.currencySymbol)}</span>
               </div>
               <div className="p-3 bg-amber-50/50 border border-amber-100 rounded-2xl">
                 <span className="text-slate-400 font-bold block text-[10px] uppercase">Outstanding Due</span>
-                <span className="text-sm font-black text-amber-600 mt-1 block">${activeMerchant.dueAmount}</span>
+                <span className="text-sm font-black text-amber-600 mt-1 block">{formatMoney(activeMerchant.dueAmount, settings.currencySymbol)}</span>
               </div>
             </div>
           </div>

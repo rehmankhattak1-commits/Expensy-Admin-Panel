@@ -31,6 +31,7 @@ import {
   INITIAL_CONCERN_REPORTS
 } from '../data/initialData';
 import { cleanExpiredFlyers, cleanExpiredCoupons } from '../utils/flyerUtils';
+import { detectLocalCurrencySync, detectCountryCurrencyAsync, formatMoney } from '../utils/geoCurrency';
 
 export interface ToastMessage {
   id: string;
@@ -202,17 +203,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   const [settings, setSettings] = useState<PlatformSettings>(() => {
+    const detected = detectLocalCurrencySync();
+    const withDetected = (base: PlatformSettings): PlatformSettings =>
+      base.autoDetectCurrency === false || !detected
+        ? base
+        : {
+            ...base,
+            currencySymbol: detected.symbol,
+            currencyCode: detected.code,
+            currencyCountry: detected.country,
+            autoDetectCurrency: true
+          };
+
     const saved = localStorage.getItem('expensy_settings');
-    if (!saved) return INITIAL_SETTINGS;
+    if (!saved) return withDetected({ ...INITIAL_SETTINGS, autoDetectCurrency: true });
     try {
       const parsed = JSON.parse(saved) as PlatformSettings;
-      return {
+      const migrated: PlatformSettings = {
         ...parsed,
         appName: parsed.appName === 'Expensy' ? 'Xamate' : parsed.appName,
-        supportEmail: parsed.supportEmail === 'support@expensy.app' ? 'support@xamate.app' : parsed.supportEmail
+        supportEmail: parsed.supportEmail === 'support@expensy.app' ? 'support@xamate.app' : parsed.supportEmail,
+        autoDetectCurrency: parsed.autoDetectCurrency ?? true
       };
+      return withDetected(migrated);
     } catch {
-      return INITIAL_SETTINGS;
+      return withDetected({ ...INITIAL_SETTINGS, autoDetectCurrency: true });
     }
   });
 
@@ -295,6 +310,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     localStorage.setItem('expensy_concern_reports', JSON.stringify(concernReports));
   }, [concernReports]);
+
+  // Silently detect visitor's country currency via IP lookup when auto-detect is enabled
+  useEffect(() => {
+    if (settings.autoDetectCurrency === false) return;
+    let cancelled = false;
+    detectCountryCurrencyAsync().then(detected => {
+      if (cancelled || !detected) return;
+      setSettings(prev => {
+        if (prev.autoDetectCurrency === false) return prev;
+        if (
+          prev.currencyCode === detected.code &&
+          prev.currencySymbol === detected.symbol &&
+          prev.currencyCountry === detected.country
+        ) {
+          return prev;
+        }
+        return {
+          ...prev,
+          currencySymbol: detected.symbol,
+          currencyCode: detected.code,
+          currencyCountry: detected.country,
+          autoDetectCurrency: true
+        };
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [settings.autoDetectCurrency]);
 
   // Automatically delete flyers & coupons 5 hours after their expiry date and time
   useEffect(() => {
@@ -402,7 +446,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return m;
     }));
 
-    addToast('success', `Payment of $${paymentData.amount} recorded for ${paymentData.merchantName}!`);
+    addToast('success', `Payment of ${formatMoney(paymentData.amount, settings.currencySymbol)} recorded for ${paymentData.merchantName}!`);
   };
 
   const addConcernReport = (reportData: Omit<ConcernReport, 'id' | 'reportedDate'>) => {

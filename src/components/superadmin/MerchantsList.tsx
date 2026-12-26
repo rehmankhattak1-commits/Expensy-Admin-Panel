@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
-import { Merchant, Branch } from '../../types';
+import { Merchant, Branch, SubscriptionPlanTier, PaymentStatus } from '../../types';
 import { StatusBadge } from '../common/StatusBadge';
 import { Modal } from '../common/Modal';
+import { CurrencySelect } from '../common/CurrencySelect';
+import { formatMoney } from '../../utils/geoCurrency';
 import {
   Users,
   Search,
@@ -24,7 +26,10 @@ import {
   Building2,
   MapPin,
   Check,
-  X
+  X,
+  Edit3,
+  Upload,
+  Save
 } from 'lucide-react';
 
 export const MerchantsList: React.FC = () => {
@@ -33,18 +38,48 @@ export const MerchantsList: React.FC = () => {
     stores,
     branches,
     flyers,
+    plans,
+    settings,
+    updateMerchant,
     toggleMerchantStatus,
     setActiveNav,
     setActiveMerchantId,
     setRole,
     approveBranch,
-    rejectBranch
+    rejectBranch,
+    addToast
   } = useApp();
 
   const [viewTab, setViewTab] = useState<'merchants' | 'branches' | 'pending'>('merchants');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [selectedMerchant, setSelectedMerchant] = useState<Merchant | null>(null);
+
+  // Edit Merchant Modal state
+  const [editingMerchant, setEditingMerchant] = useState<Merchant | null>(null);
+  const [editForm, setEditForm] = useState({
+    businessName: '',
+    ownerName: '',
+    email: '',
+    phone: '',
+    secondaryPhone: '',
+    country: '',
+    currency: 'USD',
+    licenseNumber: '',
+    licenseDocument: '',
+    logo: '',
+    status: 'active' as Merchant['status'],
+    subscriptionPlan: 'Starter' as SubscriptionPlanTier,
+    subscriptionStart: '',
+    subscriptionEnd: '',
+    paidAmount: 0,
+    dueAmount: 0,
+    paymentStatus: 'Paid' as PaymentStatus,
+    username: '',
+    password: ''
+  });
+  const editLogoInputRef = useRef<HTMLInputElement>(null);
+  const editLicenseInputRef = useRef<HTMLInputElement>(null);
 
   // Rejection modal state
   const [rejectModalBranch, setRejectModalBranch] = useState<Branch | null>(null);
@@ -91,6 +126,109 @@ export const MerchantsList: React.FC = () => {
     setRejectionReasonInput('');
   };
 
+  const handleOpenEditMerchant = (m: Merchant) => {
+    setSelectedMerchant(null);
+    setEditingMerchant(m);
+    setEditForm({
+      businessName: m.businessName,
+      ownerName: m.ownerName,
+      email: m.email,
+      phone: m.phone,
+      secondaryPhone: m.secondaryPhone || '',
+      country: m.country || '',
+      currency: m.currency || 'USD',
+      licenseNumber: m.licenseNumber || '',
+      licenseDocument: m.licenseDocument || '',
+      logo: m.logo || '',
+      status: m.status,
+      subscriptionPlan: m.subscriptionPlan,
+      subscriptionStart: m.subscriptionStart,
+      subscriptionEnd: m.subscriptionEnd,
+      paidAmount: m.paidAmount,
+      dueAmount: m.dueAmount,
+      paymentStatus: m.paymentStatus,
+      username: m.username || m.email.split('@')[0],
+      password: m.password || 'merchant123'
+    });
+    if (editLogoInputRef.current) editLogoInputRef.current.value = '';
+    if (editLicenseInputRef.current) editLicenseInputRef.current.value = '';
+  };
+
+  const handleEditLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      addToast('error', 'Please upload a valid image file (PNG, JPG, WebP).');
+      e.target.value = '';
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      addToast('error', 'Logo image must be less than 5 MB.');
+      e.target.value = '';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      if (typeof reader.result === 'string') {
+        setEditForm(prev => ({ ...prev, logo: reader.result as string }));
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleEditLicenseChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const isAllowed =
+      file.type === 'application/pdf' ||
+      file.type.startsWith('image/') ||
+      /\.(pdf|png|jpe?g|webp)$/i.test(file.name);
+    if (!isAllowed) {
+      addToast('error', 'Please upload a valid PDF or image file (PNG, JPG, WebP).');
+      e.target.value = '';
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      addToast('error', 'License document must be less than 5 MB.');
+      e.target.value = '';
+      return;
+    }
+    setEditForm(prev => ({ ...prev, licenseDocument: file.name }));
+  };
+
+  const handleSaveEditMerchant = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingMerchant) return;
+    if (!editForm.businessName.trim() || !editForm.ownerName.trim() || !editForm.email.trim()) {
+      addToast('error', 'Business name, owner name, and email are required.');
+      return;
+    }
+
+    updateMerchant(editingMerchant.id, {
+      businessName: editForm.businessName.trim(),
+      ownerName: editForm.ownerName.trim(),
+      email: editForm.email.trim(),
+      phone: editForm.phone.trim(),
+      secondaryPhone: editForm.secondaryPhone.trim() || undefined,
+      country: editForm.country.trim() || undefined,
+      currency: editForm.currency.trim() || 'USD',
+      licenseNumber: editForm.licenseNumber.trim() || undefined,
+      licenseDocument: editForm.licenseDocument.trim() || undefined,
+      logo: editForm.logo || editingMerchant.logo,
+      status: editForm.status,
+      subscriptionPlan: editForm.subscriptionPlan,
+      subscriptionStart: editForm.subscriptionStart,
+      subscriptionEnd: editForm.subscriptionEnd,
+      paidAmount: Number(editForm.paidAmount) || 0,
+      dueAmount: Number(editForm.dueAmount) || 0,
+      paymentStatus: editForm.paymentStatus,
+      username: editForm.username.trim() || undefined,
+      password: editForm.password || undefined
+    });
+
+    setEditingMerchant(null);
+  };
+
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
       {/* Header */}
@@ -115,49 +253,51 @@ export const MerchantsList: React.FC = () => {
       </div>
 
       {/* Directory Tab Navigation */}
-      <div className="flex items-center gap-2 bg-slate-100 p-1.5 rounded-2xl w-fit border border-slate-200">
-        <button
-          onClick={() => setViewTab('merchants')}
-          className={`px-4 py-2 rounded-xl text-xs font-extrabold transition-all flex items-center gap-2 cursor-pointer ${
-            viewTab === 'merchants'
-              ? 'bg-white text-[#4285F4] shadow-xs'
-              : 'text-slate-600 hover:text-slate-900'
-          }`}
-        >
-          <Building2 className="w-4 h-4" />
-          Supermarkets ({merchants.length})
-        </button>
+      <div className="overflow-x-auto max-w-full">
+        <div className="inline-flex items-center gap-1.5 bg-slate-100 p-1.5 rounded-2xl border border-slate-200 whitespace-nowrap">
+          <button
+            onClick={() => setViewTab('merchants')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer ${
+              viewTab === 'merchants'
+                ? 'bg-white text-[#2563EB] shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Building2 className="w-4 h-4 shrink-0" />
+            Supermarkets ({merchants.length})
+          </button>
 
-        <button
-          onClick={() => setViewTab('branches')}
-          className={`px-4 py-2 rounded-xl text-xs font-extrabold transition-all flex items-center gap-2 cursor-pointer ${
-            viewTab === 'branches'
-              ? 'bg-white text-[#4285F4] shadow-xs'
-              : 'text-slate-600 hover:text-slate-900'
-          }`}
-        >
-          <GitBranch className="w-4 h-4" />
-          Active Branches Directory ({activeBranches.length})
-        </button>
+          <button
+            onClick={() => setViewTab('branches')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer ${
+              viewTab === 'branches'
+                ? 'bg-white text-[#2563EB] shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <GitBranch className="w-4 h-4 shrink-0" />
+            Active Branches ({activeBranches.length})
+          </button>
 
-        <button
-          onClick={() => setViewTab('pending')}
-          className={`px-4 py-2 rounded-xl text-xs font-extrabold transition-all flex items-center gap-2 cursor-pointer ${
-            viewTab === 'pending'
-              ? 'bg-amber-500 text-white shadow-xs'
-              : 'text-slate-600 hover:text-slate-900'
-          }`}
-        >
-          <Clock className="w-4 h-4" />
-          Pending Branch Approvals
-          {pendingBranches.length > 0 && (
-            <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-              viewTab === 'pending' ? 'bg-white text-amber-600' : 'bg-amber-500 text-white'
-            }`}>
-              {pendingBranches.length}
-            </span>
-          )}
-        </button>
+          <button
+            onClick={() => setViewTab('pending')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer ${
+              viewTab === 'pending'
+                ? 'bg-amber-500 text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Clock className="w-4 h-4 shrink-0" />
+            Pending Approvals
+            {pendingBranches.length > 0 && (
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                viewTab === 'pending' ? 'bg-white text-amber-600' : 'bg-amber-500 text-white'
+              }`}>
+                {pendingBranches.length}
+              </span>
+            )}
+          </button>
+        </div>
       </div>
 
       {/* Filters & Search */}
@@ -268,38 +408,48 @@ export const MerchantsList: React.FC = () => {
                         <td className="p-3.5">
                           <StatusBadge status={m.status === 'inactive' ? 'inactive' : m.paymentStatus} size="sm" />
                         </td>
-                        <td className="p-3.5 text-right space-x-1">
-                          <button
-                            id={`btn-view-merchant-${m.id}`}
-                            onClick={() => setSelectedMerchant(m)}
-                            className="p-1.5 text-slate-500 hover:text-[#4285F4] hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
-                            title="View Details"
-                          >
-                            <Eye className="w-4 h-4" />
-                          </button>
-                          <button
-                            id={`btn-toggle-status-${m.id}`}
-                            onClick={() => toggleMerchantStatus(m.id)}
-                            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                              m.status === 'active'
-                                ? 'text-emerald-600 hover:bg-emerald-50'
-                                : 'text-rose-600 hover:bg-rose-50'
-                            }`}
-                            title={m.status === 'active' ? 'Deactivate Merchant' : 'Activate Merchant'}
-                          >
-                            <Power className="w-4 h-4" />
-                          </button>
-                          <button
-                            id={`btn-login-merchant-${m.id}`}
-                            onClick={() => {
-                              setActiveMerchantId(m.id);
-                              setRole('merchant');
-                              setActiveNav('dashboard');
-                            }}
-                            className="px-2.5 py-1 bg-[#4285F4] text-white rounded-lg text-xs font-semibold hover:bg-[#3367D6] transition-colors shadow-xs cursor-pointer"
-                          >
-                            Login as Store
-                          </button>
+                        <td className="p-3.5 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <button
+                              id={`btn-edit-merchant-${m.id}`}
+                              onClick={() => handleOpenEditMerchant(m)}
+                              className="p-1.5 text-slate-600 hover:text-[#2563EB] hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
+                              title="Edit Merchant"
+                            >
+                              <Edit3 className="w-4 h-4" />
+                            </button>
+                            <button
+                              id={`btn-view-merchant-${m.id}`}
+                              onClick={() => setSelectedMerchant(m)}
+                              className="p-1.5 text-slate-500 hover:text-[#2563EB] hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
+                              title="View Details"
+                            >
+                              <Eye className="w-4 h-4" />
+                            </button>
+                            <button
+                              id={`btn-toggle-status-${m.id}`}
+                              onClick={() => toggleMerchantStatus(m.id)}
+                              className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                                m.status === 'active'
+                                  ? 'text-emerald-600 hover:bg-emerald-50'
+                                  : 'text-rose-600 hover:bg-rose-50'
+                              }`}
+                              title={m.status === 'active' ? 'Deactivate Merchant' : 'Activate Merchant'}
+                            >
+                              <Power className="w-4 h-4" />
+                            </button>
+                            <button
+                              id={`btn-login-merchant-${m.id}`}
+                              onClick={() => {
+                                setActiveMerchantId(m.id);
+                                setRole('merchant');
+                                setActiveNav('dashboard');
+                              }}
+                              className="px-3 py-1.5 bg-[#2563EB] text-white rounded-lg text-xs font-semibold hover:bg-[#1D4ED8] transition-colors shadow-xs cursor-pointer whitespace-nowrap"
+                            >
+                              Login as Store
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -670,24 +820,495 @@ export const MerchantsList: React.FC = () => {
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500">Total Paid:</span>
-                <span className="font-bold text-emerald-600">${selectedMerchant.paidAmount}</span>
+                <span className="font-bold text-emerald-600">{formatMoney(selectedMerchant.paidAmount, settings.currencySymbol)}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500">Outstanding Due:</span>
-                <span className="font-bold text-amber-600">${selectedMerchant.dueAmount}</span>
+                <span className="font-bold text-amber-600">{formatMoney(selectedMerchant.dueAmount, settings.currencySymbol)}</span>
               </div>
             </div>
 
             <div className="pt-2 flex justify-end gap-2">
               <button
+                id="btn-edit-from-view-modal"
+                type="button"
+                onClick={() => handleOpenEditMerchant(selectedMerchant)}
+                className="px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                Edit Merchant
+              </button>
+              <button
                 id="btn-close-merchant-modal"
                 onClick={() => setSelectedMerchant(null)}
-                className="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl text-xs font-semibold cursor-pointer"
+                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold cursor-pointer"
               >
                 Close
               </button>
             </div>
           </div>
+        </Modal>
+      )}
+
+      {/* Edit Merchant Modal */}
+      {editingMerchant && (
+        <Modal
+          isOpen={!!editingMerchant}
+          onClose={() => setEditingMerchant(null)}
+          title="Edit Merchant Information"
+          subtitle={`Update account profile, contact details, subscription, and login credentials for ${editingMerchant.businessName}`}
+          maxWidth="2xl"
+        >
+          <form onSubmit={handleSaveEditMerchant} className="space-y-5 text-sm">
+            {/* Logo Upload */}
+            <div className="flex items-center gap-4 p-3.5 bg-slate-50 rounded-2xl border border-dashed border-slate-300">
+              <div className="w-16 h-16 rounded-2xl bg-white border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center">
+                {editForm.logo ? (
+                  <img src={editForm.logo} alt="Merchant Logo" className="w-full h-full object-cover" />
+                ) : (
+                  <Store className="w-6 h-6 text-slate-300" />
+                )}
+              </div>
+              <div className="flex-1 min-w-0 space-y-1.5">
+                <input
+                  ref={editLogoInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/*"
+                  onChange={handleEditLogoChange}
+                  className="hidden"
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => editLogoInputRef.current?.click()}
+                    className="px-3.5 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold rounded-xl inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    Change Logo
+                  </button>
+                  <span className="text-xs text-slate-500">PNG, JPG, WebP (max 5 MB)</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Business & Owner Info */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Business Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={editForm.businessName}
+                  onChange={e => setEditForm(prev => ({ ...prev, businessName: e.target.value }))}
+                  className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#2563EB]/25 focus:border-[#2563EB] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Owner Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={editForm.ownerName}
+                  onChange={e => setEditForm(prev => ({ ...prev, ownerName: e.target.value }))}
+                  className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#2563EB]/25 focus:border-[#2563EB] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Email Address *</label>
+                <input
+                  type="email"
+                  required
+                  value={editForm.email}
+                  onChange={e => setEditForm(prev => ({ ...prev, email: e.target.value }))}
+                  className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#2563EB]/25 focus:border-[#2563EB] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Primary Phone *</label>
+                <input
+                  type="text"
+                  required
+                  value={editForm.phone}
+                  onChange={e => setEditForm(prev => ({ ...prev, phone: e.target.value }))}
+                  className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#2563EB]/25 focus:border-[#2563EB] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Secondary Phone</label>
+                <input
+                  type="text"
+                  value={editForm.secondaryPhone}
+                  onChange={e => setEditForm(prev => ({ ...prev, secondaryPhone: e.target.value }))}
+                  placeholder="Optional"
+                  className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#2563EB]/25 focus:border-[#2563EB] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Trade License Number</label>
+                <input
+                  type="text"
+                  value={editForm.licenseNumber}
+                  onChange={e => setEditForm(prev => ({ ...prev, licenseNumber: e.target.value }))}
+                  placeholder="Optional"
+                  className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl font-mono focus:ring-2 focus:ring-[#2563EB]/25 focus:border-[#2563EB] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Country</label>
+                <input
+                  type="text"
+                  value={editForm.country}
+                  onChange={e => setEditForm(prev => ({ ...prev, country: e.target.value }))}
+                  placeholder="e.g. UAE"
+                  className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#2563EB]/25 focus:border-[#2563EB] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Currency</label>
+                <CurrencySelect
+                  id="select-edit-merchant-currency"
+                  value={editForm.currency}
+                  onChange={code => setEditForm(prev => ({ ...prev, currency: code }))}
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Trade License Document</label>
+                <div className="flex flex-wrap items-center gap-2.5 p-3 bg-slate-50 rounded-xl border border-slate-200">
+                  <input
+                    ref={editLicenseInputRef}
+                    type="file"
+                    accept="application/pdf,image/png,image/jpeg,image/webp,.pdf"
+                    onChange={handleEditLicenseChange}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => editLicenseInputRef.current?.click()}
+                    className="px-3 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    {editForm.licenseDocument ? 'Replace File' : 'Upload License (PDF/Image)'}
+                  </button>
+                  {editForm.licenseDocument ? (
+                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-semibold truncate">
+                        <FileText className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">{editForm.licenseDocument}</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditForm(prev => ({ ...prev, licenseDocument: '' }));
+                          if (editLicenseInputRef.current) editLicenseInputRef.current.value = '';
+                        }}
+                        className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer shrink-0"
+                        title="Remove License Document"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ) : (
+                    <span className="text-xs text-slate-400">PDF, PNG, JPG, or WebP (max 5 MB)</span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Subscription Package & Billing */}
+            {(() => {
+              const merchantStoresCount = stores.filter(s => s.merchantId === editingMerchant.id).length;
+              const merchantBranchesCount = branches.filter(b => b.merchantId === editingMerchant.id).length;
+              const merchantFlyersCount = flyers.filter(f => f.merchantId === editingMerchant.id).length;
+              const selectedPlan = plans.find(p => p.name === editForm.subscriptionPlan);
+              const planChanged = editForm.subscriptionPlan !== editingMerchant.subscriptionPlan;
+
+              const usageMetrics = selectedPlan
+                ? [
+                    { label: 'Stores', used: merchantStoresCount, limit: selectedPlan.maxStores },
+                    { label: 'Branches', used: merchantBranchesCount, limit: selectedPlan.maxBranches },
+                    { label: 'Flyers', used: merchantFlyersCount, limit: selectedPlan.maxFlyers }
+                  ]
+                : [];
+              const hasLimitWarning = usageMetrics.some(item => item.used > item.limit);
+
+              return (
+                <div className="pt-4 border-t border-slate-100 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                        <CreditCard className="w-3.5 h-3.5 text-[#2563EB]" />
+                        Subscription Package & Billing
+                      </h4>
+                      {planChanged && (
+                        <p className="text-xs text-[#2563EB] font-semibold mt-0.5">
+                          Package change: {editingMerchant.subscriptionPlan} &rarr; {editForm.subscriptionPlan}
+                        </p>
+                      )}
+                    </div>
+                    {selectedPlan && (
+                      <button
+                        type="button"
+                        id="btn-apply-plan-price"
+                        onClick={() =>
+                          setEditForm(prev => ({
+                            ...prev,
+                            paidAmount: selectedPlan.pricePerMonth,
+                            dueAmount: 0,
+                            paymentStatus: 'Paid'
+                          }))
+                        }
+                        className="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-[#2563EB] border border-blue-200 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+                      >
+                        Apply {formatMoney(selectedPlan.pricePerMonth, settings.currencySymbol)}/mo to Paid
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Visual Package Selector Cards */}
+                  {plans.length > 0 ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      {plans.map(plan => {
+                        const isSelected = editForm.subscriptionPlan === plan.name;
+                        const isCurrent = editingMerchant.subscriptionPlan === plan.name;
+                        return (
+                          <button
+                            key={plan.id}
+                            type="button"
+                            id={`btn-select-plan-${plan.name.toLowerCase()}`}
+                            onClick={() =>
+                              setEditForm(prev => ({ ...prev, subscriptionPlan: plan.name }))
+                            }
+                            className={`text-left p-3.5 rounded-2xl border-2 transition-all cursor-pointer flex flex-col justify-between gap-2.5 ${
+                              isSelected
+                                ? 'border-[#2563EB] bg-blue-50/50 shadow-xs'
+                                : 'border-slate-200 bg-white hover:border-slate-300'
+                            }`}
+                          >
+                            <div className="space-y-1.5">
+                              <div className="flex items-start justify-between gap-2">
+                                <div>
+                                  <div className="font-bold text-slate-900 text-sm flex items-center gap-1.5 flex-wrap">
+                                    {plan.name}
+                                    {isCurrent && (
+                                      <span className="px-1.5 py-0.5 bg-slate-100 text-slate-600 rounded text-[10px] font-semibold">
+                                        Current
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="text-base font-bold text-[#2563EB] mt-0.5">
+                                    {formatMoney(plan.pricePerMonth, settings.currencySymbol)}
+                                    <span className="text-xs font-normal text-slate-500">/mo</span>
+                                  </div>
+                                </div>
+                                {isSelected && (
+                                  <CheckCircle2 className="w-5 h-5 text-[#2563EB] shrink-0" />
+                                )}
+                              </div>
+
+                              <div className="pt-2 border-t border-slate-100 space-y-1 text-xs text-slate-600">
+                                <div className="flex justify-between">
+                                  <span>Stores</span>
+                                  <span className="font-semibold text-slate-900">Up to {plan.maxStores}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span>Branches</span>
+                                  <span className="font-semibold text-slate-900">Up to {plan.maxBranches}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span>Flyers</span>
+                                  <span className="font-semibold text-slate-900">Up to {plan.maxFlyers}</span>
+                                </div>
+                              </div>
+                            </div>
+
+                            {plan.features.length > 0 && (
+                              <ul className="space-y-1 pt-2 border-t border-slate-100 text-xs text-slate-500">
+                                {plan.features.slice(0, 2).map((feat, idx) => (
+                                  <li key={idx} className="flex items-start gap-1.5">
+                                    <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                                    <span className="leading-snug">{feat}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">Plan</label>
+                      <select
+                        value={editForm.subscriptionPlan}
+                        onChange={e => setEditForm(prev => ({ ...prev, subscriptionPlan: e.target.value as SubscriptionPlanTier }))}
+                        className="w-full px-3 py-2.5 border border-slate-200 rounded-xl bg-white focus:ring-2 focus:ring-[#2563EB]/25 focus:border-[#2563EB] focus:outline-none"
+                      >
+                        {(['Starter', 'Professional', 'Enterprise'] as SubscriptionPlanTier[]).map(name => (
+                          <option key={name} value={name}>{name}</option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
+                  {/* Current Usage vs Selected Package Limits */}
+                  {selectedPlan && (
+                    <div
+                      className={`p-3 rounded-xl border ${
+                        hasLimitWarning
+                          ? 'bg-amber-50 border-amber-200'
+                          : 'bg-slate-50 border-slate-200'
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <span className="text-xs font-semibold text-slate-700">
+                          Current usage vs {selectedPlan.name} limits
+                        </span>
+                        {hasLimitWarning && (
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-800">
+                            <AlertCircle className="w-3.5 h-3.5" />
+                            Exceeds selected package limit
+                          </span>
+                        )}
+                      </div>
+                      <div className="grid grid-cols-3 gap-2.5 text-xs">
+                        {usageMetrics.map(item => {
+                          const overLimit = item.used > item.limit;
+                          return (
+                            <div
+                              key={item.label}
+                              className={`p-2 rounded-lg border text-center ${
+                                overLimit
+                                  ? 'bg-white border-amber-300 text-amber-900'
+                                  : 'bg-white border-slate-200 text-slate-800'
+                              }`}
+                            >
+                              <div className="text-slate-500 font-medium">{item.label}</div>
+                              <div className="font-bold mt-0.5">
+                                <span className={overLimit ? 'text-amber-700' : 'text-slate-900'}>
+                                  {item.used}
+                                </span>
+                                <span className="text-slate-400 font-normal"> / {item.limit}</span>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Status, Dates & Billing Amounts */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">Account Status</label>
+                      <select
+                        value={editForm.status}
+                        onChange={e => setEditForm(prev => ({ ...prev, status: e.target.value as Merchant['status'] }))}
+                        className="w-full px-3 py-2.5 border border-slate-200 rounded-xl bg-white focus:ring-2 focus:ring-[#2563EB]/25 focus:border-[#2563EB] focus:outline-none"
+                      >
+                        <option value="active">Active</option>
+                        <option value="inactive">Inactive</option>
+                        <option value="suspended">Suspended</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">Payment Status</label>
+                      <select
+                        value={editForm.paymentStatus}
+                        onChange={e => setEditForm(prev => ({ ...prev, paymentStatus: e.target.value as PaymentStatus }))}
+                        className="w-full px-3 py-2.5 border border-slate-200 rounded-xl bg-white focus:ring-2 focus:ring-[#2563EB]/25 focus:border-[#2563EB] focus:outline-none"
+                      >
+                        <option value="Paid">Paid</option>
+                        <option value="Due">Due</option>
+                        <option value="Overdue">Overdue</option>
+                        <option value="Pending">Pending</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">Plan Start Date</label>
+                      <input
+                        type="date"
+                        value={editForm.subscriptionStart}
+                        onChange={e => setEditForm(prev => ({ ...prev, subscriptionStart: e.target.value }))}
+                        className="w-full px-3 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#2563EB]/25 focus:border-[#2563EB] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">Plan End Date</label>
+                      <input
+                        type="date"
+                        value={editForm.subscriptionEnd}
+                        onChange={e => setEditForm(prev => ({ ...prev, subscriptionEnd: e.target.value }))}
+                        className="w-full px-3 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#2563EB]/25 focus:border-[#2563EB] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">Paid ({settings.currencySymbol})</label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={editForm.paidAmount}
+                        onChange={e => setEditForm(prev => ({ ...prev, paidAmount: Number(e.target.value) }))}
+                        className="w-full px-3 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#2563EB]/25 focus:border-[#2563EB] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">Due ({settings.currencySymbol})</label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={editForm.dueAmount}
+                        onChange={e => setEditForm(prev => ({ ...prev, dueAmount: Number(e.target.value) }))}
+                        className="w-full px-3 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#2563EB]/25 focus:border-[#2563EB] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* Login Credentials */}
+            <div className="pt-4 border-t border-slate-100 space-y-3">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">Login Credentials</h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Username</label>
+                  <input
+                    type="text"
+                    value={editForm.username}
+                    onChange={e => setEditForm(prev => ({ ...prev, username: e.target.value }))}
+                    className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl font-mono focus:ring-2 focus:ring-[#2563EB]/25 focus:border-[#2563EB] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Password</label>
+                  <input
+                    type="text"
+                    value={editForm.password}
+                    onChange={e => setEditForm(prev => ({ ...prev, password: e.target.value }))}
+                    className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl font-mono focus:ring-2 focus:ring-[#2563EB]/25 focus:border-[#2563EB] focus:outline-none"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setEditingMerchant(null)}
+                className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                id="btn-save-edit-merchant"
+                className="px-5 py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-semibold shadow-sm inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Save className="w-3.5 h-3.5" />
+                Save Changes
+              </button>
+            </div>
+          </form>
         </Modal>
       )}
     </div>

@@ -2,9 +2,10 @@ import React from 'react';
 import { useApp } from '../../context/AppContext';
 import { StatusBadge } from '../common/StatusBadge';
 import { Receipt, Download, FileText, DollarSign, CheckCircle2 } from 'lucide-react';
+import { formatMoney } from '../../utils/geoCurrency';
 
 export const MerchantPaymentsView: React.FC = () => {
-  const { activeMerchant, payments, addToast } = useApp();
+  const { activeMerchant, payments, settings, addToast } = useApp();
 
   if (!activeMerchant) return null;
 
@@ -45,7 +46,7 @@ export const MerchantPaymentsView: React.FC = () => {
           <div className="flex items-center gap-2">
             <div className="px-3 py-1.5 bg-emerald-50 border border-emerald-200/80 rounded-2xl flex items-center gap-1.5 shadow-2xs">
               <DollarSign className="w-3.5 h-3.5 text-emerald-600" />
-              <span className="text-xs font-black text-emerald-800">Total Settled: ${totalPaid}</span>
+              <span className="text-xs font-black text-emerald-800">Total Settled: {formatMoney(totalPaid, settings.currencySymbol)}</span>
             </div>
             <span className="text-xs font-black text-slate-700 bg-slate-100 px-3 py-1.5 rounded-2xl border border-slate-200 shadow-2xs">
               {myPayments.length} Receipts
@@ -87,7 +88,7 @@ export const MerchantPaymentsView: React.FC = () => {
                         {p.paymentMethod}
                       </span>
                     </td>
-                    <td className="p-4 font-mono font-black text-emerald-600 text-sm">${p.amount}</td>
+                    <td className="p-4 font-mono font-black text-emerald-600 text-sm">{formatMoney(p.amount, settings.currencySymbol)}</td>
                     <td className="p-4">
                       <StatusBadge status={p.status} size="sm" />
                     </td>

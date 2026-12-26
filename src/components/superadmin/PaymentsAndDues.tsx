@@ -3,6 +3,7 @@ import { useApp } from '../../context/AppContext';
 import { PaymentRecord, ConcernReport, Merchant, Branch } from '../../types';
 import { StatusBadge } from '../common/StatusBadge';
 import { Modal } from '../common/Modal';
+import { formatMoney } from '../../utils/geoCurrency';
 import { 
   DollarSign, 
   Receipt, 
@@ -33,6 +34,7 @@ export const PaymentsAndDues: React.FC = () => {
     branches, 
     payments, 
     concernReports, 
+    settings,
     recordPayment, 
     addConcernReport,
     updateConcernReportStatus,
@@ -240,7 +242,7 @@ export const PaymentsAndDues: React.FC = () => {
 
   const handleSendReminder = (merchantName: string, dueAmount: number) => {
     const contextStr = activeBranch ? `for branch "${activeBranch.name}"` : '';
-    addToast('warning', `Sent payment reminder to ${merchantName} ${contextStr} for $${dueAmount}`);
+    addToast('warning', `Sent payment reminder to ${merchantName} ${contextStr} for ${formatMoney(dueAmount, settings.currencySymbol)}`);
   };
 
   return (
@@ -473,10 +475,10 @@ export const PaymentsAndDues: React.FC = () => {
                         {activeMerchant.subscriptionStart} to {activeMerchant.subscriptionEnd}
                       </td>
                       <td className="p-4 text-slate-700 font-semibold">
-                        ${selectedBranchId === 'all' ? activeMerchant.paidAmount : Math.round((activeMerchant.paidAmount / (availableBranches.length || 1)) * 100) / 100}
+                        {formatMoney(selectedBranchId === 'all' ? activeMerchant.paidAmount : Math.round((activeMerchant.paidAmount / (availableBranches.length || 1)) * 100) / 100, settings.currencySymbol)}
                       </td>
                       <td className="p-4 font-extrabold text-amber-700 text-sm">
-                        ${contextDues}
+                        {formatMoney(contextDues, settings.currencySymbol)}
                       </td>
                       <td className="p-4">
                         <StatusBadge status={contextDues > 0 ? 'Due' : 'Paid'} size="sm" />
@@ -548,7 +550,7 @@ export const PaymentsAndDues: React.FC = () => {
                         </td>
                         <td className="p-4 text-slate-600">{p.paymentDate}</td>
                         <td className="p-4 text-slate-600">{p.paymentMethod}</td>
-                        <td className="p-4 font-bold text-emerald-600">${p.amount}</td>
+                        <td className="p-4 font-bold text-emerald-600">{formatMoney(p.amount, settings.currencySymbol)}</td>
                         <td className="p-4">
                           <StatusBadge status={p.status} size="sm" />
                         </td>
@@ -619,10 +621,10 @@ export const PaymentsAndDues: React.FC = () => {
                           )}
                         </td>
                         <td className="p-4 text-right font-extrabold text-rose-600 text-xs">
-                          {entry.type === 'debit' ? `-$${entry.amount}` : '—'}
+                          {entry.type === 'debit' ? `-${formatMoney(entry.amount, settings.currencySymbol)}` : '—'}
                         </td>
                         <td className="p-4 text-right font-extrabold text-emerald-600 text-xs">
-                          {entry.type === 'credit' ? `+$${entry.amount}` : '—'}
+                          {entry.type === 'credit' ? `+${formatMoney(entry.amount, settings.currencySymbol)}` : '—'}
                         </td>
                       </tr>
                     ))
@@ -649,7 +651,7 @@ export const PaymentsAndDues: React.FC = () => {
               <span className="text-[9px] uppercase font-bold text-[#1E62EC] block">Supermarket Group</span>
               <div className="text-sm font-black text-slate-800">{activeMerchant?.businessName}</div>
               <div className="text-[10px] text-slate-500 font-medium">
-                Billing Plan: <span className="font-bold text-[#1E62EC]">{activeMerchant?.subscriptionPlan}</span> • Total Outstanding Group Due: <span className="font-extrabold text-amber-600">${activeMerchant?.dueAmount}</span>
+                Billing Plan: <span className="font-bold text-[#1E62EC]">{activeMerchant?.subscriptionPlan}</span> • Total Outstanding Group Due: <span className="font-extrabold text-amber-600">{formatMoney(activeMerchant?.dueAmount || 0, settings.currencySymbol)}</span>
               </div>
             </div>
 
@@ -666,7 +668,7 @@ export const PaymentsAndDues: React.FC = () => {
               >
                 {merchants.map(m => (
                   <option key={m.id} value={m.id}>
-                    {m.businessName} (Outstanding: ${m.dueAmount})
+                    {m.businessName} (Outstanding: {formatMoney(m.dueAmount, settings.currencySymbol)})
                   </option>
                 ))}
               </select>
@@ -694,7 +696,7 @@ export const PaymentsAndDues: React.FC = () => {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Payment Amount ($) <span className="text-rose-500">*</span></label>
+                <label className="block font-bold text-slate-700 mb-1">Payment Amount ({settings.currencySymbol}) <span className="text-rose-500">*</span></label>
                 <input
                   id="modal-input-amount"
                   type="number"

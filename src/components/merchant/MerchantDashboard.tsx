@@ -5,6 +5,7 @@ import { FlyerPreviewModal } from '../common/FlyerPreviewModal';
 import { Flyer } from '../../types';
 import { downloadEngagementPdfReport, EngagementReportRow } from '../../utils/pdfReport';
 import { isPdfFlyerAsset } from '../../utils/flyerUtils';
+import { formatMoney } from '../../utils/geoCurrency';
 import {
   Store,
   GitBranch,
@@ -47,6 +48,7 @@ export const MerchantDashboard: React.FC = () => {
     flyers,
     offerBanners,
     coupons,
+    settings,
     setActiveNav,
     addToast
   } = useApp();
@@ -256,7 +258,7 @@ export const MerchantDashboard: React.FC = () => {
             </div>
             <div className="text-xs">
               <span className="font-bold block text-sm text-amber-950">Subscription Payment Due</span>
-              Outstanding due of <span className="font-black text-amber-950">${activeMerchant.dueAmount}</span>. Please settle dues to maintain active status.
+              Outstanding due of <span className="font-black text-amber-950">{formatMoney(activeMerchant.dueAmount, settings.currencySymbol)}</span>. Please settle dues to maintain active status.
             </div>
           </div>
           <button

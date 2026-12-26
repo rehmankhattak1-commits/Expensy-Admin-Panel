@@ -3,6 +3,7 @@ import { useApp } from '../../context/AppContext';
 import { Merchant, SubscriptionPlanTier, SubscriptionPlan, PaymentStatus } from '../../types';
 import { StatusBadge } from '../common/StatusBadge';
 import { Modal } from '../common/Modal';
+import { formatMoney } from '../../utils/geoCurrency';
 import {
   CreditCard,
   HelpCircle,
@@ -62,6 +63,7 @@ export const SubscriptionsManager: React.FC = () => {
     updateSubscriptionPlan, 
     updateSubscriptionPackage, 
     updateMerchant, 
+    settings,
     addToast 
   } = useApp();
 
@@ -2046,7 +2048,7 @@ export const SubscriptionsManager: React.FC = () => {
 
                     <div className="flex items-baseline gap-0.5">
                       <span className={`text-2xl font-black ${isPro ? 'text-purple-700' : isEnt ? 'text-pink-700' : 'text-slate-900'}`}>
-                        ${pkg.pricePerMonth}
+                        {formatMoney(pkg.pricePerMonth, settings.currencySymbol)}
                       </span>
                       <span className="text-[10px] text-slate-400 font-semibold">/ month</span>
                     </div>
@@ -2198,8 +2200,8 @@ export const SubscriptionsManager: React.FC = () => {
                           {m.subscriptionPlan}
                         </span>
                       </td>
-                      <td className="p-4 font-bold text-emerald-600">${m.paidAmount}</td>
-                      <td className="p-4 font-bold text-amber-600">${m.dueAmount}</td>
+                      <td className="p-4 font-bold text-emerald-600">{formatMoney(m.paidAmount, settings.currencySymbol)}</td>
+                      <td className="p-4 font-bold text-amber-600">{formatMoney(m.dueAmount, settings.currencySymbol)}</td>
                       <td className="p-4 text-slate-500 font-bold">{m.subscriptionEnd}</td>
                       <td className="p-4">
                         <StatusBadge status={m.paymentStatus} size="sm" />
@@ -2471,10 +2473,10 @@ export const SubscriptionsManager: React.FC = () => {
 
                       <div className="flex items-baseline gap-2 pt-2 border-t border-slate-200/60">
                         <span className={`text-3xl lg:text-4xl font-black tracking-tight ${isYearly ? 'text-purple-900' : 'text-blue-900'}`}>
-                          ${pkg.pricePerMonth}
+                          {formatMoney(pkg.pricePerMonth, settings.currencySymbol)}
                         </span>
                         <span className="text-xs text-slate-500 font-extrabold">
-                          / month ({isYearly ? 'billed annually at $71.88/yr' : 'billed bi-annually at $35.94/6mo'})
+                          / month ({isYearly ? `billed annually at ${formatMoney(71.88, settings.currencySymbol, 2)}/yr` : `billed bi-annually at ${formatMoney(35.94, settings.currencySymbol, 2)}/6mo`})
                         </span>
                       </div>
 
@@ -2659,7 +2661,7 @@ export const SubscriptionsManager: React.FC = () => {
                             </span>
                           </td>
                           <td className="p-4 font-black text-emerald-700 text-xs">
-                            ${user.paidAmount.toFixed(2)}
+                            {formatMoney(user.paidAmount, settings.currencySymbol, 2)}
                           </td>
                           <td className="p-4">
                             <span className={`px-3 py-1 rounded-xl font-black text-[11px] inline-block shadow-2xs ${
@@ -2866,7 +2868,7 @@ export const SubscriptionsManager: React.FC = () => {
               >
                 {plans.map(p => (
                   <option key={p.id} value={p.name}>
-                    {p.name} Tier (${p.pricePerMonth}/month)
+                    {p.name} Tier ({formatMoney(p.pricePerMonth, settings.currencySymbol)}/month)
                   </option>
                 ))}
               </select>
@@ -2919,7 +2921,7 @@ export const SubscriptionsManager: React.FC = () => {
               >
                 {userPackages.map(p => (
                   <option key={p.id} value={p.name}>
-                    {p.name} (${p.pricePerMonth}/month)
+                    {p.name} ({formatMoney(p.pricePerMonth, settings.currencySymbol)}/month)
                   </option>
                 ))}
               </select>

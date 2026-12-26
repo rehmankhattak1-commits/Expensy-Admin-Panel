@@ -5,12 +5,14 @@ import { StatusBadge } from '../common/StatusBadge';
 import { Modal } from '../common/Modal';
 import { Ticket, Plus, Edit3, Trash2, Calendar, Check, Clock } from 'lucide-react';
 import { getFlyerExpiryStatus } from '../../utils/flyerUtils';
+import { formatMoney } from '../../utils/geoCurrency';
 
 export const CouponsManager: React.FC = () => {
   const {
     activeMerchant,
     branches,
     coupons,
+    settings,
     addCoupon,
     updateCoupon,
     deleteCoupon
@@ -186,12 +188,12 @@ export const CouponsManager: React.FC = () => {
                     <div className="flex items-center justify-between">
                       <span className="text-slate-500 font-semibold">Discount Rate:</span>
                       <span className="font-bold text-emerald-700 text-xs bg-emerald-50 border border-emerald-100 px-2 py-0.5 rounded-md">
-                        {c.discountType === 'percentage' ? `${c.discountValue}% OFF` : `$${c.discountValue} FIXED`}
+                        {c.discountType === 'percentage' ? `${c.discountValue}% OFF` : `${formatMoney(c.discountValue, settings.currencySymbol)} FIXED`}
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-slate-500 font-medium">Min Order Value:</span>
-                      <span className="font-bold text-slate-800">${c.minPurchaseAmount}</span>
+                      <span className="font-bold text-slate-800">{formatMoney(c.minPurchaseAmount, settings.currencySymbol)}</span>
                     </div>
                     <div className="space-y-1 pt-1 border-t border-slate-200/60">
                       <div className="flex justify-between text-xs font-medium text-slate-500">

@@ -66,6 +66,22 @@ export const FlyersManager: React.FC = () => {
   const myStores = stores.filter(s => s.merchantId === activeMerchant.id);
   const myBranches = branches.filter(b => b.merchantId === activeMerchant.id);
   const myCategories = categories.filter(c => c.merchantId === activeMerchant.id);
+  const defaultFallbackCategories = [
+    { id: 'cat_general', name: 'General Promotions' },
+    { id: 'cat_grocery', name: 'Weekly Grocery Deals' },
+    { id: 'cat_produce', name: 'Fresh Fruits & Veggies' },
+    { id: 'cat_electronics', name: 'Electronics & Smart Tech' },
+    { id: 'cat_fashion', name: 'Fashion & Apparel' },
+    { id: 'cat_home', name: 'Home & Kitchen' },
+    { id: 'cat_beauty', name: 'Health & Beauty' },
+    { id: 'cat_seasonal', name: 'Seasonal Offers' }
+  ];
+  const availableCategories =
+    myCategories.length > 0
+      ? myCategories
+      : categories.length > 0
+        ? Array.from(new Map(categories.map(c => [c.name, c])).values())
+        : defaultFallbackCategories;
   const myFlyers = flyers.filter(f => f.merchantId === activeMerchant.id);
   const myCoupons = coupons.filter(c => c.merchantId === activeMerchant.id);
 
@@ -79,7 +95,7 @@ export const FlyersManager: React.FC = () => {
   const [image, setImage] = useState('https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=800&q=80');
   const [storeId, setStoreId] = useState(myStores[0]?.id || '');
   const [selectedBranchIds, setSelectedBranchIds] = useState<string[]>([]);
-  const [categoryId, setCategoryId] = useState(myCategories[0]?.id || '');
+  const [categoryId, setCategoryId] = useState(availableCategories[0]?.id || '');
   const [offerDetails, setOfferDetails] = useState('');
   const [discountPercentage, setDiscountPercentage] = useState<number>(20);
   const [couponCode, setCouponCode] = useState('');
@@ -109,9 +125,9 @@ export const FlyersManager: React.FC = () => {
     setImageFileName('');
     setStoreId(myStores[0]?.id || '');
     setSelectedBranchIds(myBranches.map(b => b.id)); // Default select all branches
-    setCategoryId(myCategories[0]?.id || '');
+    setCategoryId(availableCategories[0]?.id || '');
     setOfferDetails('');
-    setDiscountPercentage(20);
+    setDiscountPercentage(0);
     setCouponCode('');
     setStartDate(new Date().toISOString().split('T')[0]);
     setExpiryDate(new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]);
@@ -126,7 +142,7 @@ export const FlyersManager: React.FC = () => {
     setImageFileName('');
     setStoreId(f.storeId);
     setSelectedBranchIds(f.branchIds);
-    setCategoryId(f.categoryId);
+    setCategoryId(f.categoryId || availableCategories[0]?.id || '');
     setOfferDetails(f.offerDetails);
     setDiscountPercentage(f.discountPercentage);
     setCouponCode(f.couponCode || '');
@@ -207,13 +223,15 @@ export const FlyersManager: React.FC = () => {
       return;
     }
 
+    const resolvedCategoryId = categoryId || availableCategories[0]?.id || 'cat_general';
+
     if (editingFlyer) {
       updateFlyer(editingFlyer.id, {
         storeId,
         branchIds: selectedBranchIds,
         title,
         image,
-        categoryId,
+        categoryId: resolvedCategoryId,
         offerDetails,
         discountPercentage: Number(discountPercentage),
         couponCode: couponCode || undefined,
@@ -227,7 +245,7 @@ export const FlyersManager: React.FC = () => {
         branchIds: selectedBranchIds,
         title,
         image,
-        categoryId,
+        categoryId: resolvedCategoryId,
         offerDetails,
         discountPercentage: Number(discountPercentage),
         couponCode: couponCode || undefined,
@@ -630,7 +648,11 @@ export const FlyersManager: React.FC = () => {
           isOpen={isModalOpen}
           onClose={() => setIsModalOpen(false)}
           title={editingFlyer ? 'Edit Flyer Catalog' : 'Upload New Flyer'}
-          subtitle="Configure promotional details, branch assignments, campaign dates, and discount codes"
+          subtitle={
+            editingFlyer
+              ? 'Configure promotional details, branch assignments, campaign dates, and discount codes'
+              : 'Configure promotional details, branch assignments, category, and campaign dates'
+          }
           maxWidth="2xl"
         >
           <form onSubmit={handleSubmit} className="space-y-5 text-xs">
@@ -912,56 +934,65 @@ export const FlyersManager: React.FC = () => {
               </div>
             </div>
 
-            {/* Section 4: Discount, Category & Coupon */}
+            {/* Section 4: Category (Discount & Coupon kept only on Edit modal, cards, previews & Coupons page) */}
             <div className="space-y-2">
               <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 border-b border-slate-100 pb-1.5">
                 <Tag className="w-4 h-4 text-[#4285F4]" />
-                <span>Classification & Discounts</span>
+                <span>{editingFlyer ? 'Classification & Discounts' : 'Classification'}</span>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div className={editingFlyer ? 'grid grid-cols-1 md:grid-cols-3 gap-3' : 'grid grid-cols-1 gap-3'}>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Category</label>
                   <select
                     id="select-flyer-cat"
-                    value={categoryId}
+                    value={categoryId || availableCategories[0]?.id || ''}
                     onChange={e => setCategoryId(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#4285F4] focus:border-[#4285F4] bg-white font-medium"
+                    className="w-full px-3 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#4285F4] focus:border-[#4285F4] bg-white text-slate-800 text-sm font-medium cursor-pointer"
                   >
-                    {myCategories.map(c => (
+                    {availableCategories.map(c => (
                       <option key={c.id} value={c.id}>
                         {c.name}
                       </option>
                     ))}
                   </select>
+                  {myCategories.length === 0 && (
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      Showing default categories. You can add custom ones in Categories.
+                    </p>
+                  )}
                 </div>
 
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Discount (%)</label>
-                  <div className="relative">
-                    <input
-                      id="input-flyer-discount"
-                      type="number"
-                      min={0}
-                      max={100}
-                      value={discountPercentage}
-                      onChange={e => setDiscountPercentage(Number(e.target.value))}
-                      className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#4285F4] focus:border-[#4285F4] font-bold text-[#4285F4]"
-                    />
-                  </div>
-                </div>
+                {editingFlyer && (
+                  <>
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">Discount (%)</label>
+                      <div className="relative">
+                        <input
+                          id="input-flyer-discount"
+                          type="number"
+                          min={0}
+                          max={100}
+                          value={discountPercentage}
+                          onChange={e => setDiscountPercentage(Number(e.target.value))}
+                          className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#4285F4] focus:border-[#4285F4] font-bold text-[#4285F4]"
+                        />
+                      </div>
+                    </div>
 
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Coupon Code (Optional)</label>
-                  <input
-                    id="input-flyer-coupon"
-                    type="text"
-                    placeholder="e.g. MEGA50"
-                    value={couponCode}
-                    onChange={e => setCouponCode(e.target.value.toUpperCase())}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl font-mono font-bold uppercase focus:ring-2 focus:ring-[#4285F4] focus:border-[#4285F4] text-slate-900"
-                  />
-                </div>
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">Coupon Code (Optional)</label>
+                      <input
+                        id="input-flyer-coupon"
+                        type="text"
+                        placeholder="e.g. MEGA50"
+                        value={couponCode}
+                        onChange={e => setCouponCode(e.target.value.toUpperCase())}
+                        className="w-full px-3 py-2 border border-slate-200 rounded-xl font-mono font-bold uppercase focus:ring-2 focus:ring-[#4285F4] focus:border-[#4285F4] text-slate-900"
+                      />
+                    </div>
+                  </>
+                )}
               </div>
             </div>
 
