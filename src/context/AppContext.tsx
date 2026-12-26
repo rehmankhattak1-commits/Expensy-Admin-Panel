@@ -30,7 +30,7 @@ import {
   INITIAL_SETTINGS,
   INITIAL_CONCERN_REPORTS
 } from '../data/initialData';
-import { cleanExpiredFlyers } from '../utils/flyerUtils';
+import { cleanExpiredFlyers, cleanExpiredCoupons } from '../utils/flyerUtils';
 
 export interface ToastMessage {
   id: string;
@@ -187,7 +187,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [coupons, setCoupons] = useState<Coupon[]>(() => {
     const saved = localStorage.getItem('expensy_coupons');
-    return saved ? JSON.parse(saved) : INITIAL_COUPONS;
+    const loaded = saved ? JSON.parse(saved) : INITIAL_COUPONS;
+    return cleanExpiredCoupons(loaded);
   });
 
   const [payments, setPayments] = useState<PaymentRecord[]>(() => {
@@ -295,7 +296,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     localStorage.setItem('expensy_concern_reports', JSON.stringify(concernReports));
   }, [concernReports]);
 
-  // Automatically delete flyers 5 hours after their expiry date and time
+  // Automatically delete flyers & coupons 5 hours after their expiry date and time
   useEffect(() => {
     const runAutoDeleteCheck = () => {
       setFlyers(prevFlyers => {
@@ -304,6 +305,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           return cleaned;
         }
         return prevFlyers;
+      });
+      setCoupons(prevCoupons => {
+        const cleaned = cleanExpiredCoupons(prevCoupons);
+        if (cleaned.length !== prevCoupons.length) {
+          return cleaned;
+        }
+        return prevCoupons;
       });
     };
 

@@ -54,6 +54,13 @@ export const cleanExpiredFlyers = <T extends { expiryDate: string }>(flyers: T[]
 };
 
 /**
+ * Filters an array of coupons to remove any that have passed their 5-hour post-expiry deletion threshold.
+ */
+export const cleanExpiredCoupons = <T extends { validUntil: string }>(coupons: T[], nowMs = Date.now()): T[] => {
+  return coupons.filter(c => !isFlyerExpiredPastDeletionWindow(c.validUntil, nowMs));
+};
+
+/**
  * Returns human-readable auto-deletion status and countdown information.
  */
 export const getFlyerExpiryStatus = (expiryDateStr: string, nowMs = Date.now()) => {

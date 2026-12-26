@@ -3,7 +3,8 @@ import { useApp } from '../../context/AppContext';
 import { Coupon } from '../../types';
 import { StatusBadge } from '../common/StatusBadge';
 import { Modal } from '../common/Modal';
-import { Ticket, Plus, Edit3, Trash2, Calendar, MapPin, Check } from 'lucide-react';
+import { Ticket, Plus, Edit3, Trash2, Calendar, Check, Clock } from 'lucide-react';
+import { getFlyerExpiryStatus } from '../../utils/flyerUtils';
 
 export const CouponsManager: React.FC = () => {
   const {
@@ -43,7 +44,8 @@ export const CouponsManager: React.FC = () => {
     setMinPurchaseAmount(50);
     setMaxDiscountAmount(30);
     setValidFrom(new Date().toISOString().split('T')[0]);
-    setValidUntil(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]);
+    const defaultExpiry = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+    setValidUntil(`${defaultExpiry}T23:59`);
     setUsageLimit(500);
     setSelectedBranchIds(myBranches.map(b => b.id));
     setIsModalOpen(true);
@@ -131,6 +133,19 @@ export const CouponsManager: React.FC = () => {
         </button>
       </div>
 
+      {/* Auto-Deletion Policy Notice Banner */}
+      <div className="p-3.5 px-4 bg-blue-50/70 rounded-2xl border border-blue-200/80 text-blue-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+        <div className="flex items-center gap-2.5">
+          <Clock className="w-4 h-4 text-[#2563EB] flex-shrink-0" />
+          <span className="font-medium">
+            <strong className="font-bold text-[#2563EB]">Automated Coupon Cleanup:</strong> Every coupon is automatically removed <strong>5 hours</strong> after reaching its expiry date and time.
+          </span>
+        </div>
+        <span className="px-2.5 py-0.5 bg-blue-100 text-[#2563EB] text-[10px] font-bold rounded-md flex-shrink-0 self-start sm:self-auto whitespace-nowrap">
+          5h Auto-Delete
+        </span>
+      </div>
+
       {/* Coupon Cards - Reduced Width & Voucher Ticket Styling */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {myCoupons.length === 0 ? (
@@ -139,79 +154,92 @@ export const CouponsManager: React.FC = () => {
             <p className="text-sm font-black text-slate-800">No coupons created yet.</p>
           </div>
         ) : (
-          myCoupons.map(c => (
-            <div key={c.id} className="bg-white rounded-3xl border border-slate-200/90 p-4 shadow-xs hover:shadow-md transition-all flex flex-col justify-between space-y-3 relative overflow-hidden group">
-              <div className="w-full h-1.5 bg-gradient-to-r from-emerald-500 to-teal-600 absolute top-0 left-0 right-0"></div>
+          myCoupons.map(c => {
+            const expiryStatus = getFlyerExpiryStatus(c.validUntil);
+            const displayUntil = c.validUntil.includes('T')
+              ? c.validUntil.replace('T', ' ').slice(0, 16)
+              : c.validUntil;
+            return (
+              <div key={c.id} className="bg-white rounded-3xl border border-slate-200/90 p-4 shadow-xs hover:shadow-md transition-all flex flex-col justify-between space-y-3 relative overflow-hidden group">
+                <div className="w-full h-1.5 bg-gradient-to-r from-emerald-500 to-teal-600 absolute top-0 left-0 right-0"></div>
 
-              <div className="space-y-3 pt-1">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="space-y-1">
-                    <span className="font-mono text-xs font-black text-[#4285F4] bg-blue-50/80 px-2.5 py-1 rounded-lg border border-blue-200/80 inline-flex items-center gap-1 shadow-2xs tracking-wider">
-                      <Ticket className="w-3.5 h-3.5" />
-                      {c.code}
-                    </span>
-                    <h3 className="text-sm font-black text-slate-900 leading-snug">{c.title}</h3>
+                <div className="space-y-3 pt-1">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="space-y-1 min-w-0">
+                      <span className="font-mono text-xs font-bold text-[#2563EB] bg-blue-50/80 px-2.5 py-1 rounded-lg border border-blue-200/80 inline-flex items-center gap-1 shadow-2xs tracking-wider">
+                        <Ticket className="w-3.5 h-3.5" />
+                        {c.code}
+                      </span>
+                      <h3 className="text-sm font-bold text-slate-900 leading-snug">{c.title}</h3>
+                    </div>
+                    <StatusBadge status={expiryStatus.isExpired ? 'expired' : c.status} size="sm" />
                   </div>
-                  <StatusBadge status={c.status} size="sm" />
+
+                  {expiryStatus.isPendingAutoDelete && (
+                    <div className="px-2.5 py-1.5 bg-rose-50 border border-rose-200 rounded-xl flex items-center gap-1.5 text-xs font-semibold text-rose-700">
+                      <Clock className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                      <span>{expiryStatus.countdownText}</span>
+                    </div>
+                  )}
+
+                  <div className="p-3 bg-slate-50/80 border border-slate-100 rounded-2xl space-y-2 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-slate-500 font-semibold">Discount Rate:</span>
+                      <span className="font-bold text-emerald-700 text-xs bg-emerald-50 border border-emerald-100 px-2 py-0.5 rounded-md">
+                        {c.discountType === 'percentage' ? `${c.discountValue}% OFF` : `$${c.discountValue} FIXED`}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-slate-500 font-medium">Min Order Value:</span>
+                      <span className="font-bold text-slate-800">${c.minPurchaseAmount}</span>
+                    </div>
+                    <div className="space-y-1 pt-1 border-t border-slate-200/60">
+                      <div className="flex justify-between text-xs font-medium text-slate-500">
+                        <span>Redeemed</span>
+                        <span className="font-mono font-bold text-[#2563EB]">{c.timesUsed} / {c.usageLimit}</span>
+                      </div>
+                      <div className="w-full bg-slate-200/70 rounded-full h-1.5 overflow-hidden">
+                        <div
+                          className="bg-[#2563EB] h-full rounded-full transition-all duration-300"
+                          style={{ width: `${Math.min(100, (c.timesUsed / c.usageLimit) * 100)}%` }}
+                        ></div>
+                      </div>
+                    </div>
+                  </div>
                 </div>
 
-                <div className="p-3 bg-slate-50/80 border border-slate-100 rounded-2xl space-y-2 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500 font-bold">Discount Rate:</span>
-                    <span className="font-black text-emerald-600 text-xs bg-emerald-50 border border-emerald-100 px-2 py-0.5 rounded-md">
-                      {c.discountType === 'percentage' ? `${c.discountValue}% OFF` : `$${c.discountValue} FIXED`}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between text-[11px]">
-                    <span className="text-slate-500 font-medium">Min Order Value:</span>
-                    <span className="font-extrabold text-slate-800">${c.minPurchaseAmount}</span>
-                  </div>
-                  <div className="space-y-1 pt-1 border-t border-slate-200/60">
-                    <div className="flex justify-between text-[10px] font-bold text-slate-500">
-                      <span>Redeemed</span>
-                      <span className="font-mono font-black text-[#4285F4]">{c.timesUsed} / {c.usageLimit}</span>
-                    </div>
-                    <div className="w-full bg-slate-200/70 rounded-full h-1.5 overflow-hidden">
-                      <div 
-                        className="bg-[#4285F4] h-full rounded-full transition-all duration-300"
-                        style={{ width: `${Math.min(100, (c.timesUsed / c.usageLimit) * 100)}%` }}
-                      ></div>
-                    </div>
+                <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs text-slate-500">
+                  <span className="flex items-center gap-1.5 font-medium text-slate-600 min-w-0 truncate">
+                    <Calendar className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
+                    <span className="truncate">{c.validFrom} – {displayUntil}</span>
+                  </span>
+
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      id={`btn-edit-coupon-${c.id}`}
+                      onClick={() => handleOpenEdit(c)}
+                      className="p-1.5 text-slate-600 hover:text-[#2563EB] hover:bg-blue-50 rounded-xl transition-colors cursor-pointer"
+                      title="Edit Coupon"
+                    >
+                      <Edit3 className="w-4 h-4" />
+                    </button>
+                    <button
+                      id={`btn-delete-coupon-${c.id}`}
+                      onClick={() => {
+                        if (window.confirm(`Delete coupon "${c.code}"?`)) {
+                          deleteCoupon(c.id);
+                        }
+                      }}
+                      className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer"
+                      title="Delete Coupon"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
                   </div>
                 </div>
               </div>
-
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-                <span className="flex items-center gap-1 text-[10px] font-bold text-slate-500">
-                  <Calendar className="w-3.5 h-3.5 text-[#4285F4] shrink-0" />
-                  {c.validFrom} - {c.validUntil}
-                </span>
-
-                <div className="flex items-center gap-1">
-                  <button
-                    id={`btn-edit-coupon-${c.id}`}
-                    onClick={() => handleOpenEdit(c)}
-                    className="p-1.5 text-slate-600 hover:text-[#4285F4] hover:bg-blue-50 rounded-xl transition-colors cursor-pointer"
-                    title="Edit Coupon"
-                  >
-                    <Edit3 className="w-4 h-4" />
-                  </button>
-                  <button
-                    id={`btn-delete-coupon-${c.id}`}
-                    onClick={() => {
-                      if (window.confirm(`Delete coupon "${c.code}"?`)) {
-                        deleteCoupon(c.id);
-                      }
-                    }}
-                    className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer"
-                    title="Delete Coupon"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            </div>
-          ))
+            );
+          })
         )}
       </div>
 
@@ -265,7 +293,7 @@ export const CouponsManager: React.FC = () => {
               />
             </div>
 
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
                   {discountType === 'percentage' ? 'Percentage (%)' : 'Amount ($)'}
@@ -303,7 +331,7 @@ export const CouponsManager: React.FC = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Valid From</label>
                 <input
@@ -316,14 +344,21 @@ export const CouponsManager: React.FC = () => {
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Valid Until</label>
+                <label className="block font-semibold text-rose-700 mb-1 flex items-center gap-1">
+                  <Clock className="w-3.5 h-3.5 text-rose-600" />
+                  Valid Until (Expiry)
+                </label>
                 <input
                   id="input-coupon-until"
-                  type="date"
-                  value={validUntil}
+                  type="datetime-local"
+                  value={validUntil.includes('T') ? validUntil.slice(0, 16) : `${validUntil}T23:59`}
                   onChange={e => setValidUntil(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-xl"
+                  className="w-full px-3 py-2 border border-rose-200 focus:border-rose-500 bg-rose-50/20 rounded-xl font-medium text-slate-900"
                 />
+                <p className="text-[11px] text-rose-600 font-medium mt-1 flex items-center gap-1">
+                  <Clock className="w-3 h-3 text-rose-500 shrink-0" />
+                  Auto-deleted 5 hours after expiry date & time
+                </p>
               </div>
             </div>
 
