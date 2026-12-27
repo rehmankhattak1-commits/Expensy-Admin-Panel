@@ -31,6 +31,44 @@ import {
   INITIAL_CONCERN_REPORTS
 } from '../data/initialData';
 import { cleanExpiredFlyers, cleanExpiredCoupons } from '../utils/flyerUtils';
+// Xamate Supabase connection (same database as the mobile app)
+const SUPABASE_URL = 'https://assegvdsqrfyhflcopjo.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_8P1n6PzL3FRel27Herosrg_bO6ryMKx';
+
+const headers = {
+  apikey: SUPABASE_KEY,
+  Authorization: `Bearer ${SUPABASE_KEY}`,
+  'Content-Type': 'application/json',
+};
+
+async function loadAdminState(): Promise<any | null> {
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/app_settings?key=eq.admin_panel_state&select=value`,
+      { headers }
+    );
+    if (!res.ok) return null;
+    const rows = await res.json();
+    return rows?.[0]?.value ?? null;
+  } catch {
+    return null;
+  }
+}
+
+let saveTimer: any = null;
+function saveAdminState(state: any) {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    try {
+      await fetch(`${SUPABASE_URL}/rest/v1/app_settings`, {
+        method: 'POST',
+        headers: { ...headers, Prefer: 'resolution=merge-duplicates' },
+        body: JSON.stringify([{ key: 'admin_panel_state', value: state }]),
+      });
+    } catch {}
+  }, 800);
+}
+
 import { detectLocalCurrencySync, detectCountryCurrencyAsync, formatMoney } from '../utils/geoCurrency';
 
 export interface ToastMessage {
@@ -237,6 +275,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  // Supabase: load Admin Panel data from the same database as the app
+  const [supabaseLoaded, setSupabaseLoaded] = useState(false);
+  useEffect(() => {
+    loadAdminState().then((remote) => {
+      if (remote) {
+        if (remote.plans) setPlans(remote.plans);
+        if (remote.merchants) setMerchants(remote.merchants);
+        if (remote.stores) setStores(remote.stores);
+        if (remote.branches) setBranches(remote.branches);
+        if (remote.categories) setCategories(remote.categories);
+        if (remote.flyers) setFlyers(remote.flyers);
+        if (remote.offerBanners) setOfferBanners(remote.offerBanners);
+        if (remote.coupons) setCoupons(remote.coupons);
+        if (remote.payments) setPayments(remote.payments);
+        if (remote.notifications) setNotifications(remote.notifications);
+        if (remote.settings) setSettings(remote.settings);
+        if (remote.concernReports) setConcernReports(remote.concernReports);
+      }
+      setSupabaseLoaded(true);
+    });
+  }, []);
+
+  // Supabase: save every Admin Panel change to the database
+  useEffect(() => {
+    if (!supabaseLoaded) return;
+    saveAdminState({ plans, merchants, stores, branches, categories, flyers, offerBanners, coupons, payments, notifications, settings, concernReports });
+  }, [supabaseLoaded, plans, merchants, stores, branches, categories, flyers, offerBanners, coupons, payments, notifications, settings, concernReports]);
 
   // Sync state to local storage
   useEffect(() => {
