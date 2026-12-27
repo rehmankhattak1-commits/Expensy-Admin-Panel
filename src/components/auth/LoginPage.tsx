@@ -40,7 +40,7 @@ export const LoginPage: React.FC = () => {
       return 'admin123';
     }
   };
-  const [adminEmail, setAdminEmail] = useState('admin@xamate.com');
+  const [adminEmail, setAdminEmail] = useState('rehman.khattak1@gmail.com');
   const [adminPassword, setAdminPassword] = useState(() => getStoredAdminPassword());
 
   // Merchant Credentials
