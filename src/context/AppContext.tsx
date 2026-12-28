@@ -22,6 +22,7 @@ import {
   INITIAL_STORES,
   INITIAL_BRANCHES,
   INITIAL_CATEGORIES,
+  GLOBAL_DEFAULT_CATEGORIES,
   INITIAL_FLYERS,
   INITIAL_OFFER_BANNERS,
   INITIAL_COUPONS,
@@ -31,6 +32,37 @@ import {
   INITIAL_CONCERN_REPORTS
 } from '../data/initialData';
 import { cleanExpiredFlyers, cleanExpiredCoupons } from '../utils/flyerUtils';
+
+const ensureDefaultCategories = (list: Category[]): Category[] => {
+  const existingNames = new Set<string>();
+  const usedIds = new Set<string>();
+  const normalized: Category[] = [];
+
+  for (const raw of list) {
+    const nameKey = (raw.name || '').trim().toLowerCase();
+    const ownerKey = `${raw.merchantId || 'global'}::${nameKey}`;
+    if (nameKey && existingNames.has(ownerKey)) {
+      continue;
+    }
+    existingNames.add(ownerKey);
+
+    let id = raw.id;
+    let suffix = 1;
+    while (!id || usedIds.has(id)) {
+      id = `${raw.id || `cat_${Date.now()}`}_${suffix}`;
+      suffix += 1;
+    }
+    usedIds.add(id);
+    normalized.push(id === raw.id ? raw : { ...raw, id });
+  }
+
+  const allNames = new Set(normalized.map(c => (c.name || '').trim().toLowerCase()));
+  const missing = GLOBAL_DEFAULT_CATEGORIES.filter(
+    def => !allNames.has(def.name.trim().toLowerCase()) && !usedIds.has(def.id)
+  );
+  if (missing.length === 0) return normalized;
+  return [...missing, ...normalized];
+};
 // Xamate Supabase connection (same database as the mobile app)
 const SUPABASE_URL = 'https://assegvdsqrfyhflcopjo.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_8P1n6PzL3FRel27Herosrg_bO6ryMKx';
@@ -119,6 +151,8 @@ interface AppContextType {
   updatePlatformSettings: (newSettings: Partial<PlatformSettings>) => void;
   approveBranch: (branchId: string) => void;
   rejectBranch: (branchId: string, reason?: string) => void;
+  approveStore: (storeId: string) => void;
+  rejectStore: (storeId: string, reason?: string) => void;
   
   // Handlers - Merchant
   addStore: (store: Omit<Store, 'id' | 'createdAt'>) => void;
@@ -129,7 +163,7 @@ interface AppContextType {
   updateBranch: (id: string, updates: Partial<Branch>) => void;
   deleteBranch: (id: string) => void;
   
-  addCategory: (category: Omit<Category, 'id'>) => void;
+  addCategory: (category: Omit<Category, 'id'>) => Category;
   updateCategory: (id: string, updates: Partial<Category>) => void;
   deleteCategory: (id: string) => void;
   
@@ -210,7 +244,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [categories, setCategories] = useState<Category[]>(() => {
     const saved = localStorage.getItem('expensy_categories');
-    return saved ? JSON.parse(saved) : INITIAL_CATEGORIES;
+    const loaded: Category[] = saved ? JSON.parse(saved) : INITIAL_CATEGORIES;
+    return ensureDefaultCategories(loaded);
   });
 
   const [flyers, setFlyers] = useState<Flyer[]>(() => {
@@ -285,13 +320,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (remote.merchants) setMerchants(remote.merchants);
         if (remote.stores) setStores(remote.stores);
         if (remote.branches) setBranches(remote.branches);
-        if (remote.categories) setCategories(remote.categories);
+        if (remote.categories) setCategories(ensureDefaultCategories(remote.categories));
         if (remote.flyers) setFlyers(remote.flyers);
         if (remote.offerBanners) setOfferBanners(remote.offerBanners);
         if (remote.coupons) setCoupons(remote.coupons);
         if (remote.payments) setPayments(remote.payments);
         if (remote.notifications) setNotifications(remote.notifications);
-        if (remote.settings) setSettings(remote.settings);
+        if (remote.settings) {
+          const detected = detectLocalCurrencySync();
+          setSettings(prev => {
+            const autoDetect = remote.settings.autoDetectCurrency ?? prev.autoDetectCurrency ?? true;
+            if (autoDetect && detected) {
+              return {
+                ...remote.settings,
+                currencySymbol: detected.symbol,
+                currencyCode: detected.code,
+                currencyCountry: detected.country,
+                autoDetectCurrency: true
+              };
+            }
+            return remote.settings;
+          });
+        }
         if (remote.concernReports) setConcernReports(remote.concernReports);
       }
       setSupabaseLoaded(true);
@@ -466,12 +516,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Super Admin Actions
   const addMerchant = (newMerchant: Omit<Merchant, 'id' | 'createdAt'>) => {
     const id = `mer_${Date.now()}`;
+    const today = new Date().toISOString().split('T')[0];
     const merchant: Merchant = {
       ...newMerchant,
       id,
-      createdAt: new Date().toISOString().split('T')[0]
+      createdAt: today
     };
     setMerchants(prev => [merchant, ...prev]);
+
+    if (merchant.paidAmount > 0) {
+      const initialPayment: PaymentRecord = {
+        id: `pay_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        merchantId: id,
+        merchantName: merchant.businessName,
+        amount: merchant.paidAmount,
+        paymentDate: merchant.subscriptionStart || today,
+        paymentMethod: merchant.paymentMethod || 'Cash',
+        invoiceNumber: `INV-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`,
+        status: 'Completed',
+        notes: `Initial ${merchant.subscriptionPlan} plan payment`
+      };
+      setPayments(prev => [initialPayment, ...prev]);
+    }
+
     addToast('success', `Merchant "${merchant.businessName}" created successfully!`);
   };
 
@@ -558,13 +625,113 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Merchant Actions
   const addStore = (storeData: Omit<Store, 'id' | 'createdAt'>) => {
     const id = `st_${Date.now()}`;
+    const today = new Date().toISOString().split('T')[0];
+    const isPending = storeData.status === 'pending_approval' || storeData.approvalStatus === 'pending';
+    const merchantObj = merchants.find(m => m.id === storeData.merchantId);
     const store: Store = {
       ...storeData,
       id,
-      createdAt: new Date().toISOString().split('T')[0]
+      createdAt: today,
+      requestedAt: isPending ? today : storeData.requestedAt,
+      approvalStatus: isPending ? 'pending' : (storeData.approvalStatus || 'approved')
     };
     setStores(prev => [store, ...prev]);
-    addToast('success', `Store "${store.name}" added successfully.`);
+
+    if (isPending) {
+      addToast('info', `Store request "${store.name}" submitted for Super Admin approval.`);
+      const planInfo = store.subscriptionPlan ? ` • Plan: ${store.subscriptionPlan}` : '';
+      const methodInfo = store.paymentMethod ? ` • Payment: ${store.paymentMethod}` : '';
+      const notif: AppNotification = {
+        id: `notif_store_${Date.now()}`,
+        title: 'New Store Approval Request',
+        message: `Merchant "${merchantObj?.businessName || 'Merchant'}" requested store "${store.name}"${planInfo}${methodInfo}. Pending review.`,
+        timestamp: 'Just now',
+        type: 'warning',
+        read: false,
+        roleTarget: 'super_admin'
+      };
+      setNotifications(prev => [notif, ...prev]);
+    } else {
+      addToast('success', `Store "${store.name}" added successfully.`);
+    }
+  };
+
+  const approveStore = (storeId: string) => {
+    const target = stores.find(s => s.id === storeId);
+    if (!target) return;
+
+    setStores(prev => prev.map(s =>
+      s.id === storeId
+        ? { ...s, status: 'active', approvalStatus: 'approved', rejectionReason: undefined }
+        : s
+    ));
+
+    // Record payment & update merchant paid amount if the request included a subscription payment
+    if (target.planPrice && target.planPrice > 0) {
+      const merchantObj = merchants.find(m => m.id === target.merchantId);
+      const today = new Date().toISOString().split('T')[0];
+      const payment: PaymentRecord = {
+        id: `pay_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        merchantId: target.merchantId,
+        merchantName: merchantObj?.businessName || 'Merchant',
+        amount: target.planPrice,
+        paymentDate: target.subscriptionStart || today,
+        paymentMethod: target.paymentMethod || 'Cash',
+        invoiceNumber: target.paymentReference || `INV-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`,
+        status: 'Completed',
+        notes: `New store "${target.name}" approved (${target.subscriptionPlan || 'Custom'} plan)`
+      };
+      setPayments(prev => [payment, ...prev]);
+
+      setMerchants(prev => prev.map(m =>
+        m.id === target.merchantId
+          ? {
+              ...m,
+              paidAmount: (m.paidAmount || 0) + target.planPrice!,
+              subscriptionPlan: target.subscriptionPlan || m.subscriptionPlan,
+              subscriptionEnd: target.subscriptionEnd || m.subscriptionEnd
+            }
+          : m
+      ));
+    }
+
+    addToast('success', `Store "${target.name}" approved and is now active!`);
+    const notif: AppNotification = {
+      id: `notif_store_ok_${Date.now()}`,
+      title: 'Store Request Approved',
+      message: `Your new store "${target.name}" has been approved by Super Admin and is now active!`,
+      timestamp: 'Just now',
+      type: 'success',
+      read: false,
+      roleTarget: 'merchant',
+      merchantId: target.merchantId
+    };
+    setNotifications(prev => [notif, ...prev]);
+  };
+
+  const rejectStore = (storeId: string, reason?: string) => {
+    const target = stores.find(s => s.id === storeId);
+    if (!target) return;
+
+    const finalReason = reason?.trim() || 'Requirements not met';
+    setStores(prev => prev.map(s =>
+      s.id === storeId
+        ? { ...s, status: 'rejected', approvalStatus: 'rejected', rejectionReason: finalReason }
+        : s
+    ));
+
+    addToast('warning', `Store "${target.name}" request rejected.`);
+    const notif: AppNotification = {
+      id: `notif_store_rej_${Date.now()}`,
+      title: 'Store Request Rejected',
+      message: `Your request for store "${target.name}" was rejected. Reason: ${finalReason}`,
+      timestamp: 'Just now',
+      type: 'warning',
+      read: false,
+      roleTarget: 'merchant',
+      merchantId: target.merchantId
+    };
+    setNotifications(prev => [notif, ...prev]);
   };
 
   const updateStore = (id: string, updates: Partial<Store>) => {
@@ -684,11 +851,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     addToast('info', 'Branch removed.');
   };
 
-  const addCategory = (categoryData: Omit<Category, 'id'>) => {
-    const id = `cat_${Date.now()}`;
+  const addCategory = (categoryData: Omit<Category, 'id'>): Category => {
+    const uniqueSuffix = Math.random().toString(36).slice(2, 7);
+    const id = `cat_${Date.now()}_${uniqueSuffix}`;
     const cat: Category = { ...categoryData, id };
     setCategories(prev => [...prev, cat]);
     addToast('success', `Category "${cat.name}" created.`);
+    return cat;
   };
 
   const updateCategory = (id: string, updates: Partial<Category>) => {
@@ -854,6 +1023,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updatePlatformSettings,
         approveBranch,
         rejectBranch,
+        approveStore,
+        rejectStore,
         addStore,
         updateStore,
         deleteStore,

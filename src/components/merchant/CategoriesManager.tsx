@@ -31,24 +31,36 @@ import {
   TrendingUp,
   Copy,
   ArrowUpDown,
-  Download
+  Download,
+  Footprints,
+  HeartPulse,
+  Hammer,
+  Trophy,
+  Sprout,
+  Factory,
+  Globe
 } from 'lucide-react';
 
 const AVAILABLE_ICONS = [
-  { id: 'ShoppingBag', label: 'Shopping', icon: ShoppingBag },
-  { id: 'Apple', label: 'Fresh Food', icon: Apple },
   { id: 'Smartphone', label: 'Electronics', icon: Smartphone },
-  { id: 'Shirt', label: 'Fashion', icon: Shirt },
-  { id: 'Utensils', label: 'Dining', icon: Utensils },
   { id: 'Tv', label: 'Appliances', icon: Tv },
-  { id: 'Home', label: 'Home Living', icon: Home },
+  { id: 'Shirt', label: 'Apparel', icon: Shirt },
+  { id: 'Footprints', label: 'Footwear', icon: Footprints },
   { id: 'Sparkles', label: 'Beauty', icon: Sparkles },
-  { id: 'Gift', label: 'Gifts & Toys', icon: Gift },
+  { id: 'HeartPulse', label: 'Health', icon: HeartPulse },
+  { id: 'ShoppingBag', label: 'Grocery', icon: ShoppingBag },
+  { id: 'Home', label: 'Home & Kitchen', icon: Home },
+  { id: 'Hammer', label: 'Hardware', icon: Hammer },
   { id: 'Car', label: 'Automotive', icon: Car },
-  { id: 'Heart', label: 'Health', icon: Heart },
+  { id: 'Package', label: 'Packaging', icon: Package },
+  { id: 'Trophy', label: 'Sports & Toys', icon: Trophy },
+  { id: 'Sprout', label: 'Agri & Pets', icon: Sprout },
+  { id: 'Factory', label: 'Industrial', icon: Factory },
+  { id: 'Apple', label: 'Fresh Food', icon: Apple },
+  { id: 'Utensils', label: 'Dining', icon: Utensils },
+  { id: 'Gift', label: 'Gifts', icon: Gift },
   { id: 'Zap', label: 'Flash Deals', icon: Zap },
   { id: 'Tag', label: 'Promotions', icon: Tag },
-  { id: 'Package', label: 'Bulk Packs', icon: Package },
   { id: 'Coffee', label: 'Cafe & Drinks', icon: Coffee },
   { id: 'Gem', label: 'Luxury', icon: Gem },
 ];
@@ -65,12 +77,20 @@ const COLOR_THEMES = [
 ];
 
 const PRESET_TEMPLATES = [
-  { name: 'Fresh Fruits & Vegetables', icon: 'Apple', color: 'emerald', description: 'Farm fresh produce, organic vegetables, and seasonal fruits' },
-  { name: 'Pantry & Daily Groceries', icon: 'ShoppingBag', color: 'amber', description: 'Cooking oils, grains, canned food, spices, and daily staples' },
-  { name: 'Electronics & Smart Gadgets', icon: 'Smartphone', color: 'indigo', description: 'Smartphones, laptops, home entertainment, and tech accessories' },
-  { name: 'Apparel & Fashion Wear', icon: 'Shirt', color: 'rose', description: 'Men, women & kids clothing, footwear, and accessories' },
-  { name: 'Home Appliances & Living', icon: 'Home', color: 'blue', description: 'Kitchen appliances, furniture, cookware, and home decor' },
-  { name: 'Beauty & Personal Care', icon: 'Sparkles', color: 'purple', description: 'Skincare, cosmetics, hair care, and wellness essentials' },
+  { name: 'Consumer Electronics', icon: 'Smartphone', color: 'indigo', description: 'Smartphones, laptops, audio, wearables, and personal electronics' },
+  { name: 'Home Appliances', icon: 'Tv', color: 'blue', description: 'TVs, refrigerators, washing machines, air conditioners, and small appliances' },
+  { name: 'Apparel & Fashion', icon: 'Shirt', color: 'rose', description: 'Men, women, and kids clothing, seasonal wear, and fashion collections' },
+  { name: 'Footwear & Accessories', icon: 'Footprints', color: 'purple', description: 'Shoes, sneakers, sandals, bags, belts, watches, and jewelry' },
+  { name: 'Beauty & Personal Care', icon: 'Sparkles', color: 'rose', description: 'Skincare, cosmetics, fragrances, haircare, and grooming essentials' },
+  { name: 'Health & Medical', icon: 'HeartPulse', color: 'emerald', description: 'Pharmacy items, vitamins, supplements, wellness, and medical supplies' },
+  { name: 'Food, Beverages & Grocery', icon: 'ShoppingBag', color: 'amber', description: 'Daily groceries, fresh produce, pantry staples, snacks, and drinks' },
+  { name: 'Home, Kitchen & Furniture', icon: 'Home', color: 'cyan', description: 'Cookware, dining essentials, home decor, bedding, and furniture' },
+  { name: 'Construction & Hardware', icon: 'Hammer', color: 'orange', description: 'Power tools, building materials, electrical fittings, and hardware supplies' },
+  { name: 'Automotive & Parts', icon: 'Car', color: 'blue', description: 'Car accessories, spare parts, tires, oils, and maintenance gear' },
+  { name: 'Packaging & Printing', icon: 'Package', color: 'indigo', description: 'Boxes, labels, bags, commercial printing, and shipping supplies' },
+  { name: 'Sports, Toys & Hobbies', icon: 'Trophy', color: 'emerald', description: 'Fitness equipment, outdoor gear, kids toys, games, and hobby kits' },
+  { name: 'Agriculture & Pets', icon: 'Sprout', color: 'emerald', description: 'Garden supplies, farming essentials, seeds, pet food, and pet care' },
+  { name: 'Industrial & Machinery', icon: 'Factory', color: 'orange', description: 'Heavy equipment, factory tools, motors, safety gear, and industrial supplies' },
 ];
 
 export const CategoriesManager: React.FC = () => {
@@ -104,9 +124,10 @@ export const CategoriesManager: React.FC = () => {
   const myCategories = useMemo(() => {
     if (role === 'super_admin') {
       if (selectedMerchantFilter === 'all') return categories;
+      if (selectedMerchantFilter === 'global') return categories.filter(c => c.merchantId === 'global');
       return categories.filter(c => c.merchantId === selectedMerchantFilter);
     }
-    return categories.filter(c => c.merchantId === effectiveMerchantId);
+    return categories.filter(c => c.merchantId === 'global' || c.merchantId === effectiveMerchantId);
   }, [role, categories, selectedMerchantFilter, effectiveMerchantId]);
 
   const myFlyers = useMemo(() => {
@@ -155,7 +176,13 @@ export const CategoriesManager: React.FC = () => {
     setIcon('ShoppingBag');
     setColor('purple');
     setDescription('');
-    setTargetMerchantId(selectedMerchantFilter !== 'all' ? selectedMerchantFilter : effectiveMerchantId);
+    setTargetMerchantId(
+      role === 'super_admin'
+        ? selectedMerchantFilter !== 'all'
+          ? selectedMerchantFilter
+          : 'global'
+        : effectiveMerchantId
+    );
     setIsModalOpen(true);
   };
 
@@ -182,9 +209,9 @@ export const CategoriesManager: React.FC = () => {
 
   const handleImportPresets = () => {
     let imported = 0;
-    const mId = selectedMerchantFilter !== 'all' ? selectedMerchantFilter : effectiveMerchantId;
+    const mId = role === 'super_admin' ? (selectedMerchantFilter !== 'all' ? selectedMerchantFilter : 'global') : 'global';
     PRESET_TEMPLATES.forEach(p => {
-      const exists = myCategories.some(c => c.name.toLowerCase() === p.name.toLowerCase());
+      const exists = categories.some(c => c.name.toLowerCase() === p.name.toLowerCase());
       if (!exists) {
         addCategory({
           merchantId: mId,
@@ -226,7 +253,6 @@ export const CategoriesManager: React.FC = () => {
         color,
         description: description.trim()
       });
-      addToast('success', 'Category created successfully');
     }
 
     setIsModalOpen(false);
@@ -400,7 +426,8 @@ export const CategoriesManager: React.FC = () => {
                 onChange={e => setSelectedMerchantFilter(e.target.value)}
                 className="w-full sm:w-auto px-3 py-2 border border-slate-200 rounded-xl font-bold text-slate-800 bg-white focus:ring-2 focus:ring-[#4285F4]"
               >
-                <option value="all">All Merchants ({categories.length})</option>
+                <option value="all">All Categories ({categories.length})</option>
+                <option value="global">Global Default Categories</option>
                 {merchants.map(m => (
                   <option key={m.id} value={m.id}>
                     {m.businessName}
@@ -472,9 +499,20 @@ export const CategoriesManager: React.FC = () => {
                         <h3 className="text-sm font-black text-slate-900 group-hover:text-[#4285F4] transition-colors">
                           {c.name}
                         </h3>
-                        <span className="text-[10px] text-slate-500 font-medium">
-                          ID: #{c.id}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                          {c.merchantId === 'global' ? (
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-white/80 text-[#2563EB] rounded text-[10px] font-semibold border border-blue-100">
+                              <Globe className="w-2.5 h-2.5" />
+                              Global
+                            </span>
+                          ) : (
+                            <span className="px-1.5 py-0.5 bg-white/80 text-slate-600 rounded text-[10px] font-semibold border border-slate-200">
+                              {role === 'super_admin'
+                                ? merchants.find(m => m.id === c.merchantId)?.businessName || 'Custom'
+                                : 'Custom'}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
 
@@ -513,28 +551,32 @@ export const CategoriesManager: React.FC = () => {
                   </button>
 
                   <div className="flex items-center gap-1">
-                    <button
-                      id={`btn-edit-cat-${c.id}`}
-                      onClick={() => handleOpenEdit(c)}
-                      className="p-1.5 text-slate-600 hover:text-[#4285F4] hover:bg-blue-50 rounded-lg transition-colors"
-                      title="Edit Category"
-                    >
-                      <Edit3 className="w-4 h-4" />
-                    </button>
+                    {(role === 'super_admin' || c.merchantId !== 'global') && (
+                      <>
+                        <button
+                          id={`btn-edit-cat-${c.id}`}
+                          onClick={() => handleOpenEdit(c)}
+                          className="p-1.5 text-slate-600 hover:text-[#4285F4] hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
+                          title="Edit Category"
+                        >
+                          <Edit3 className="w-4 h-4" />
+                        </button>
 
-                    <button
-                      id={`btn-delete-cat-${c.id}`}
-                      onClick={() => {
-                        if (window.confirm(`Delete category "${c.name}"? Existing flyers will become uncategorized.`)) {
-                          deleteCategory(c.id);
-                          addToast('info', `Category "${c.name}" deleted.`);
-                        }
-                      }}
-                      className="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors"
-                      title="Delete Category"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                        <button
+                          id={`btn-delete-cat-${c.id}`}
+                          onClick={() => {
+                            if (window.confirm(`Delete category "${c.name}"? Existing flyers will become uncategorized.`)) {
+                              deleteCategory(c.id);
+                              addToast('info', `Category "${c.name}" deleted.`);
+                            }
+                          }}
+                          className="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                          title="Delete Category"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
               </div>
@@ -594,6 +636,7 @@ export const CategoriesManager: React.FC = () => {
                   onChange={e => setTargetMerchantId(e.target.value)}
                   className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl font-bold text-slate-900 text-xs focus:ring-2 focus:ring-[#4285F4] focus:border-[#4285F4]"
                 >
+                  <option value="global">Global (Visible to All Merchants & Admin)</option>
                   {merchants.map(m => (
                     <option key={m.id} value={m.id}>
                       {m.businessName} ({m.email})
@@ -627,7 +670,7 @@ export const CategoriesManager: React.FC = () => {
                 <span className="text-[10px] text-[#4285F4] font-extrabold">Selected: {icon}</span>
               </label>
 
-              <div className="grid grid-cols-4 sm:grid-cols-8 gap-2 p-3 bg-slate-50 rounded-xl border border-slate-200">
+              <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2 p-3 bg-slate-50 rounded-xl border border-slate-200">
                 {AVAILABLE_ICONS.map(item => {
                   const IconComp = item.icon;
                   const isSelected = icon === item.id;
@@ -636,15 +679,15 @@ export const CategoriesManager: React.FC = () => {
                       key={item.id}
                       type="button"
                       onClick={() => setIcon(item.id)}
-                      className={`p-2.5 rounded-xl flex flex-col items-center justify-center gap-1 transition-all ${
+                      className={`px-2 py-2.5 rounded-xl flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer ${
                         isSelected
                           ? 'bg-[#4285F4] text-white font-bold shadow-xs scale-105'
                           : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200/80'
                       }`}
                       title={item.label}
                     >
-                      <IconComp className="w-4 h-4" />
-                      <span className="text-[9px] truncate max-w-full">{item.label}</span>
+                      <IconComp className="w-4 h-4 shrink-0" />
+                      <span className="text-[11px] leading-tight text-center">{item.label}</span>
                     </button>
                   );
                 })}

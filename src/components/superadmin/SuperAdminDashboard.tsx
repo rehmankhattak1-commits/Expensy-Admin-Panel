@@ -112,28 +112,36 @@ export const SuperAdminDashboard: React.FC = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
 
-      {/* Pending Branch Approval Alert Banner */}
-      {branches.some(b => b.status === 'pending_approval' || b.approvalStatus === 'pending') && (
-        <div className="bg-amber-500 text-white p-3.5 sm:p-4 rounded-2xl shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
-          <div className="flex items-start sm:items-center gap-3 min-w-0">
-            <div className="p-2 bg-amber-600 rounded-xl shrink-0">
-              <Clock className="w-5 h-5 text-white animate-pulse" />
+      {/* Pending Store & Branch Approval Alert Banner */}
+      {(() => {
+        const pendingStoreCount = stores.filter(s => s.status === 'pending_approval' || s.approvalStatus === 'pending').length;
+        const pendingBranchCount = branches.filter(b => b.status === 'pending_approval' || b.approvalStatus === 'pending').length;
+        if (pendingStoreCount === 0 && pendingBranchCount === 0) return null;
+        return (
+          <div className="bg-amber-500 text-white p-3.5 sm:p-4 rounded-2xl shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+            <div className="flex items-start sm:items-center gap-3 min-w-0">
+              <div className="p-2 bg-amber-600 rounded-xl shrink-0">
+                <Clock className="w-5 h-5 text-white animate-pulse" />
+              </div>
+              <div className="min-w-0">
+                <h4 className="font-extrabold text-sm leading-snug">New Approval Requests Pending Review</h4>
+                <p className="text-xs text-amber-100 leading-relaxed mt-0.5">
+                  {pendingStoreCount > 0 ? `${pendingStoreCount} new store request(s)` : ''}
+                  {pendingStoreCount > 0 && pendingBranchCount > 0 ? ' and ' : ''}
+                  {pendingBranchCount > 0 ? `${pendingBranchCount} new branch request(s)` : ''}
+                  {' '}submitted by merchants are awaiting Super Admin approval.
+                </p>
+              </div>
             </div>
-            <div className="min-w-0">
-              <h4 className="font-extrabold text-sm leading-snug">New Branch Requests Pending Review</h4>
-              <p className="text-xs text-amber-100 leading-relaxed mt-0.5">
-                {branches.filter(b => b.status === 'pending_approval' || b.approvalStatus === 'pending').length} new branch location(s) submitted by merchants are awaiting Super Admin approval.
-              </p>
-            </div>
+            <button
+              onClick={() => setActiveNav('merchants')}
+              className="w-full sm:w-auto justify-center px-4 py-2 bg-white text-amber-950 hover:bg-amber-50 font-black text-xs rounded-xl transition-colors shrink-0 shadow-xs cursor-pointer flex items-center gap-1"
+            >
+              Review Requests <ChevronRight className="w-4 h-4" />
+            </button>
           </div>
-          <button
-            onClick={() => setActiveNav('merchants')}
-            className="w-full sm:w-auto justify-center px-4 py-2 bg-white text-amber-950 hover:bg-amber-50 font-black text-xs rounded-xl transition-colors shrink-0 shadow-xs cursor-pointer flex items-center gap-1"
-          >
-            Review Branches <ChevronRight className="w-4 h-4" />
-          </button>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Row 1 & 2: High Density Summary Cards Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">

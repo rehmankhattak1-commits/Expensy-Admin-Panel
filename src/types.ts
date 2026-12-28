@@ -40,6 +40,7 @@ export interface Merchant {
   paidAmount: number;
   dueAmount: number;
   paymentStatus: PaymentStatus;
+  paymentMethod?: PaymentRecord['paymentMethod'];
   createdAt: string;
   username?: string;
   password?: string;
@@ -52,9 +53,21 @@ export interface Store {
   logo: string;
   category: string;
   description: string;
-  status: 'active' | 'inactive';
+  status: 'active' | 'inactive' | 'pending_approval' | 'rejected';
+  approvalStatus?: 'pending' | 'approved' | 'rejected';
+  rejectionReason?: string;
+  requestedAt?: string;
   createdAt: string;
   country?: string;
+  subscriptionPlan?: SubscriptionPlanTier;
+  planPrice?: number;
+  subscriptionStart?: string;
+  subscriptionEnd?: string;
+  paymentMethod?: PaymentRecord['paymentMethod'];
+  paymentReference?: string;
+  paymentReceipt?: string;
+  paymentReceiptName?: string;
+  paymentNotes?: string;
 }
 
 export interface Branch {
@@ -90,6 +103,7 @@ export interface Flyer {
   branchIds: string[]; // Can be assigned to specific or all branches
   title: string;
   image: string;
+  images?: string[];
   categoryId: string;
   offerDetails: string;
   discountPercentage: number;

@@ -3,6 +3,7 @@ import { useApp } from '../../context/AppContext';
 import { Flyer } from '../../types';
 import { StatusBadge } from '../common/StatusBadge';
 import { Modal } from '../common/Modal';
+import { CategorySelect } from '../common/CategorySelect';
 import { FlyerPreviewModal } from '../common/FlyerPreviewModal';
 import { getFlyerExpiryTimestamp, getFlyerAutoDeleteTimestamp, isPdfFlyerAsset } from '../../utils/flyerUtils';
 import { ResponsiveContainer, AreaChart, Area, Tooltip } from 'recharts';
@@ -49,6 +50,7 @@ export const FlyersManager: React.FC = () => {
     updateFlyer,
     deleteFlyer,
     toggleFlyerStatus,
+    addCategory,
     addToast
   } = useApp();
 
@@ -65,23 +67,12 @@ export const FlyersManager: React.FC = () => {
 
   const myStores = stores.filter(s => s.merchantId === activeMerchant.id);
   const myBranches = branches.filter(b => b.merchantId === activeMerchant.id);
-  const myCategories = categories.filter(c => c.merchantId === activeMerchant.id);
-  const defaultFallbackCategories = [
-    { id: 'cat_general', name: 'General Promotions' },
-    { id: 'cat_grocery', name: 'Weekly Grocery Deals' },
-    { id: 'cat_produce', name: 'Fresh Fruits & Veggies' },
-    { id: 'cat_electronics', name: 'Electronics & Smart Tech' },
-    { id: 'cat_fashion', name: 'Fashion & Apparel' },
-    { id: 'cat_home', name: 'Home & Kitchen' },
-    { id: 'cat_beauty', name: 'Health & Beauty' },
-    { id: 'cat_seasonal', name: 'Seasonal Offers' }
-  ];
-  const availableCategories =
-    myCategories.length > 0
-      ? myCategories
-      : categories.length > 0
-        ? Array.from(new Map(categories.map(c => [c.name, c])).values())
-        : defaultFallbackCategories;
+  const myCategories = categories.filter(
+    c => c.merchantId === 'global' || c.merchantId === activeMerchant.id
+  );
+  const availableCategories = myCategories.length > 0 ? myCategories : categories;
+  const [showNewCategoryInput, setShowNewCategoryInput] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
   const myFlyers = flyers.filter(f => f.merchantId === activeMerchant.id);
   const myCoupons = coupons.filter(c => c.merchantId === activeMerchant.id);
 
@@ -92,7 +83,13 @@ export const FlyersManager: React.FC = () => {
 
   // Form states
   const [title, setTitle] = useState('');
-  const [image, setImage] = useState('https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=800&q=80');
+  const [uploadedAssets, setUploadedAssets] = useState<Array<{ src: string; name: string }>>([
+    {
+      src: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=800&q=80',
+      name: 'Preset Flyer 1'
+    }
+  ]);
+  const image = uploadedAssets[0]?.src || '';
   const [storeId, setStoreId] = useState(myStores[0]?.id || '');
   const [selectedBranchIds, setSelectedBranchIds] = useState<string[]>([]);
   const [categoryId, setCategoryId] = useState(availableCategories[0]?.id || '');
@@ -121,7 +118,12 @@ export const FlyersManager: React.FC = () => {
 
     setEditingFlyer(null);
     setTitle('');
-    setImage('https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=800&q=80');
+    setUploadedAssets([
+      {
+        src: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=800&q=80',
+        name: 'Preset Flyer 1'
+      }
+    ]);
     setImageFileName('');
     setStoreId(myStores[0]?.id || '');
     setSelectedBranchIds(myBranches.map(b => b.id)); // Default select all branches
@@ -138,7 +140,14 @@ export const FlyersManager: React.FC = () => {
   const handleOpenEdit = (f: Flyer) => {
     setEditingFlyer(f);
     setTitle(f.title);
-    setImage(f.image);
+    const existingList =
+      f.images && f.images.length > 0 ? f.images : f.image ? [f.image] : [];
+    setUploadedAssets(
+      existingList.map((src, idx) => ({
+        src,
+        name: isPdfFlyerAsset(src) ? `PDF Flyer ${idx + 1}` : `Flyer Page ${idx + 1}`
+      }))
+    );
     setImageFileName('');
     setStoreId(f.storeId);
     setSelectedBranchIds(f.branchIds);
@@ -153,37 +162,80 @@ export const FlyersManager: React.FC = () => {
   };
 
   const handleFlyerImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const fileList = e.target.files;
+    if (!fileList || fileList.length === 0) return;
 
-    const isPdf =
-      file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
-    const isImage = file.type.startsWith('image/');
+    const files: File[] = Array.from(fileList) as File[];
+    const validFiles: File[] = [];
+    let skippedInvalid = 0;
+    let skippedOversize = 0;
 
-    if (!isImage && !isPdf) {
-      addToast('error', 'Please select a valid image (PNG, JPG, WebP) or PDF file.');
-      e.target.value = '';
-      return;
-    }
-
-    if (file.size > 5 * 1024 * 1024) {
-      addToast('error', 'File size must be less than 5 MB.');
-      e.target.value = '';
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      if (typeof reader.result === 'string') {
-        setImage(reader.result);
-        setImageFileName(file.name);
+    files.forEach(file => {
+      const isPdf =
+        file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+      const isImage = file.type.startsWith('image/');
+      if (!isImage && !isPdf) {
+        skippedInvalid += 1;
+        return;
       }
-    };
-    reader.readAsDataURL(file);
+      if (file.size > 5 * 1024 * 1024) {
+        skippedOversize += 1;
+        return;
+      }
+      validFiles.push(file);
+    });
+
+    if (skippedInvalid > 0) {
+      addToast('error', `${skippedInvalid} file(s) skipped. Only PNG, JPG, WebP, or PDF are supported.`);
+    }
+    if (skippedOversize > 0) {
+      addToast('error', `${skippedOversize} file(s) skipped because each file must be under 5 MB.`);
+    }
+
+    if (validFiles.length === 0) {
+      e.target.value = '';
+      return;
+    }
+
+    Promise.all(
+      validFiles.map(
+        file =>
+          new Promise<{ src: string; name: string }>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onloadend = () => {
+              if (typeof reader.result === 'string') {
+                resolve({ src: reader.result, name: file.name });
+              } else {
+                reject(new Error('Failed to read file'));
+              }
+            };
+            reader.onerror = () => reject(new Error('Failed to read file'));
+            reader.readAsDataURL(file);
+          })
+      )
+    )
+      .then(newAssets => {
+        setUploadedAssets(prev => [...prev, ...newAssets]);
+        setImageFileName(newAssets[newAssets.length - 1]?.name || '');
+        if (newAssets.length > 1) {
+          addToast('success', `${newAssets.length} flyers added.`);
+        }
+      })
+      .catch(() => {
+        addToast('error', 'Could not read one or more selected files.');
+      })
+      .finally(() => {
+        e.target.value = '';
+      });
   };
 
-  const handleRemoveFlyerImage = () => {
-    setImage('');
+  const handleRemoveFlyerAssetAt = (index: number) => {
+    setUploadedAssets(prev => prev.filter((_, i) => i !== index));
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleClearAllFlyerAssets = () => {
+    setUploadedAssets([]);
     setImageFileName('');
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
@@ -218,11 +270,12 @@ export const FlyersManager: React.FC = () => {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title || !storeId) return;
-    if (!image) {
-      addToast('error', 'Please upload a flyer image/PDF or select a preset.');
+    if (uploadedAssets.length === 0) {
+      addToast('error', 'Please upload at least one flyer image/PDF or select a preset.');
       return;
     }
 
+    const allImages = uploadedAssets.map(a => a.src);
     const resolvedCategoryId = categoryId || availableCategories[0]?.id || 'cat_general';
 
     if (editingFlyer) {
@@ -230,7 +283,8 @@ export const FlyersManager: React.FC = () => {
         storeId,
         branchIds: selectedBranchIds,
         title,
-        image,
+        image: allImages[0],
+        images: allImages,
         categoryId: resolvedCategoryId,
         offerDetails,
         discountPercentage: Number(discountPercentage),
@@ -244,7 +298,8 @@ export const FlyersManager: React.FC = () => {
         storeId,
         branchIds: selectedBranchIds,
         title,
-        image,
+        image: allImages[0],
+        images: allImages,
         categoryId: resolvedCategoryId,
         offerDetails,
         discountPercentage: Number(discountPercentage),
@@ -469,6 +524,12 @@ export const FlyersManager: React.FC = () => {
                     ) : (
                       <img src={f.image} alt={f.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
                     )}
+                    {f.images && f.images.length > 1 && (
+                      <span className="absolute top-2 left-2 px-2 py-0.5 bg-slate-900/80 backdrop-blur-xs text-white font-bold text-[10px] rounded-full inline-flex items-center gap-1 shadow-md">
+                        <Layers className="w-3 h-3 text-blue-200" />
+                        {f.images.length} Pages
+                      </span>
+                    )}
                     {f.discountPercentage > 0 && (
                       <span className="absolute top-2 right-2 px-2.5 py-0.5 bg-[#4285F4] text-white font-extrabold text-[11px] rounded-full shadow-md">
                         {f.discountPercentage}% OFF
@@ -663,11 +724,19 @@ export const FlyersManager: React.FC = () => {
                   <Sparkles className="w-3.5 h-3.5" />
                   Live Card Preview
                 </span>
-                {discountPercentage > 0 && (
-                  <span className="px-2.5 py-0.5 bg-gradient-to-r from-[#4285F4] to-indigo-600 text-white font-extrabold rounded-full shadow-2xs">
-                    {discountPercentage}% OFF
-                  </span>
-                )}
+                <div className="flex items-center gap-1.5">
+                  {uploadedAssets.length > 1 && (
+                    <span className="px-2 py-0.5 bg-white/15 text-blue-100 font-bold rounded-full inline-flex items-center gap-1">
+                      <Layers className="w-3 h-3" />
+                      {uploadedAssets.length} Pages
+                    </span>
+                  )}
+                  {discountPercentage > 0 && (
+                    <span className="px-2.5 py-0.5 bg-gradient-to-r from-[#4285F4] to-indigo-600 text-white font-extrabold rounded-full shadow-2xs">
+                      {discountPercentage}% OFF
+                    </span>
+                  )}
+                </div>
               </div>
 
               <div className="flex gap-3.5 items-center">
@@ -774,42 +843,31 @@ export const FlyersManager: React.FC = () => {
               </div>
             </div>
 
-            {/* Section 2: Upload Flyer Image / PDF & Presets */}
+            {/* Section 2: Upload Unlimited Flyer Images / PDFs & Presets */}
             <div className="space-y-2.5">
-              <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-1.5">
                 <span className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
                   <ImageIcon className="w-4 h-4 text-[#4285F4]" />
-                  Upload Flyer
+                  Upload Flyers
+                  <span className="px-2 py-0.5 bg-blue-50 text-[#2563EB] rounded-full text-[10px] font-semibold">
+                    {uploadedAssets.length} selected · Unlimited
+                  </span>
                 </span>
-                <span className="text-[10px] text-slate-400 font-medium text-right">PNG, JPG, WebP, PDF supported</span>
+                <span className="text-[10px] text-slate-400 font-medium text-right">PNG, JPG, WebP, PDF (multiple allowed)</span>
               </div>
 
               <input
                 ref={fileInputRef}
                 id="input-flyer-image"
                 type="file"
+                multiple
                 accept="image/png,image/jpeg,image/webp,image/*,application/pdf,.pdf"
                 onChange={handleFlyerImageChange}
                 className="hidden"
               />
 
-              <div className="p-3 rounded-xl border border-dashed border-slate-300 bg-slate-50 flex items-center gap-3">
-                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-white border border-slate-200 flex items-center justify-center overflow-hidden shrink-0 shadow-2xs">
-                  {image ? (
-                    isPdfFlyerAsset(image) ? (
-                      <div className="w-full h-full bg-rose-50 flex flex-col items-center justify-center text-rose-600 gap-0.5">
-                        <FileText className="w-6 h-6" />
-                        <span className="text-[9px] font-black uppercase tracking-wide">PDF</span>
-                      </div>
-                    ) : (
-                      <img src={image} alt="Flyer preview" className="w-full h-full object-cover" />
-                    )
-                  ) : (
-                    <ImageIcon className="w-6 h-6 text-slate-300" />
-                  )}
-                </div>
-
-                <div className="flex-1 min-w-0 space-y-1.5">
+              <div className="p-3 rounded-xl border border-dashed border-slate-300 bg-slate-50 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
@@ -818,47 +876,92 @@ export const FlyersManager: React.FC = () => {
                       className="px-3.5 py-2 bg-[#4285F4] hover:bg-[#3367D6] text-white text-xs font-bold rounded-xl transition-colors shadow-xs flex items-center gap-1.5 cursor-pointer"
                     >
                       <Upload className="w-3.5 h-3.5" />
-                      {image ? 'Change File' : 'Upload Image / PDF'}
+                      {uploadedAssets.length > 0 ? 'Add More Files' : 'Upload Images / PDFs'}
                     </button>
-                    {image && (
+                    {uploadedAssets.length > 0 && (
                       <button
                         type="button"
                         id="btn-remove-flyer-image"
-                        onClick={handleRemoveFlyerImage}
+                        onClick={handleClearAllFlyerAssets}
                         className="px-2.5 py-2 bg-white hover:bg-rose-50 text-rose-600 border border-slate-200 hover:border-rose-200 text-xs font-semibold rounded-xl transition-colors flex items-center gap-1 cursor-pointer"
                       >
                         <X className="w-3.5 h-3.5" />
-                        Remove
+                        Clear All
                       </button>
                     )}
                   </div>
-                  <p className="text-[11px] text-slate-500 truncate">
+                  <span className="text-[11px] text-slate-500">
                     {imageFileName
-                      ? imageFileName
-                      : isPdfFlyerAsset(image)
-                        ? 'PDF flyer attached'
-                        : 'Select an image or PDF flyer from your device (max 5 MB)'}
-                  </p>
+                      ? `Last added: ${imageFileName}`
+                      : 'Max 5 MB per file · Add as many as you want'}
+                  </span>
                 </div>
+
+                {uploadedAssets.length === 0 ? (
+                  <div className="py-5 text-center text-xs text-slate-400">
+                    No files selected yet. Tap <strong className="text-slate-600">Upload Images / PDFs</strong> or choose from presets below.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5 max-h-56 overflow-y-auto pr-1">
+                    {uploadedAssets.map((asset, idx) => {
+                      const isPdf = isPdfFlyerAsset(asset.src);
+                      return (
+                        <div
+                          key={`${idx}-${asset.name}`}
+                          className="relative group rounded-xl overflow-hidden bg-white border border-slate-200 aspect-square shadow-2xs"
+                        >
+                          {isPdf ? (
+                            <div className="w-full h-full bg-rose-50 flex flex-col items-center justify-center p-1.5 text-center text-rose-600 gap-0.5">
+                              <FileText className="w-6 h-6 shrink-0" />
+                              <span className="text-[9px] font-black uppercase tracking-wide">PDF</span>
+                              <span className="text-[9px] text-rose-800 line-clamp-1 w-full px-1">
+                                {asset.name}
+                              </span>
+                            </div>
+                          ) : (
+                            <img
+                              src={asset.src}
+                              alt={asset.name}
+                              className="w-full h-full object-cover"
+                            />
+                          )}
+                          <span className="absolute top-1 left-1 px-1.5 py-0.5 bg-slate-900/75 text-white text-[9px] font-bold rounded">
+                            #{idx + 1}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveFlyerAssetAt(idx)}
+                            title="Remove file"
+                            className="absolute top-1 right-1 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-700 text-white flex items-center justify-center shadow-xs cursor-pointer"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               {/* Presets Gallery */}
               <div className="p-2.5 bg-slate-50/80 rounded-xl border border-slate-200/80">
                 <div className="flex items-center justify-between mb-1.5 text-[10px] font-bold text-slate-500">
                   <span>Quick Presets Gallery:</span>
-                  <span>Click to apply image</span>
+                  <span>Tap to add / remove</span>
                 </div>
                 <div className="flex items-center gap-2 overflow-x-auto pb-1">
                   {flyerPresets.map((preset, idx) => {
-                    const isSelected = image === preset;
+                    const isSelected = uploadedAssets.some(a => a.src === preset);
                     return (
                       <button
                         key={idx}
                         type="button"
                         onClick={() => {
-                          setImage(preset);
-                          setImageFileName('');
-                          if (fileInputRef.current) fileInputRef.current.value = '';
+                          setUploadedAssets(prev =>
+                            prev.some(a => a.src === preset)
+                              ? prev.filter(a => a.src !== preset)
+                              : [...prev, { src: preset, name: `Preset Flyer ${idx + 1}` }]
+                          );
                         }}
                         className={`relative w-11 h-11 rounded-lg overflow-hidden shrink-0 border transition-all cursor-pointer ${
                           isSelected
@@ -943,23 +1046,93 @@ export const FlyersManager: React.FC = () => {
 
               <div className={editingFlyer ? 'grid grid-cols-1 md:grid-cols-3 gap-3' : 'grid grid-cols-1 gap-3'}>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Category</label>
-                  <select
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <label className="block font-bold text-slate-700">Category</label>
+                    <button
+                      type="button"
+                      id="btn-toggle-inline-category"
+                      onClick={() => setShowNewCategoryInput(prev => !prev)}
+                      className="text-xs font-semibold text-[#2563EB] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      {showNewCategoryInput ? 'Close' : 'Add New Category'}
+                    </button>
+                  </div>
+                  <CategorySelect
                     id="select-flyer-cat"
+                    categories={availableCategories}
                     value={categoryId || availableCategories[0]?.id || ''}
-                    onChange={e => setCategoryId(e.target.value)}
-                    className="w-full px-3 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#4285F4] focus:border-[#4285F4] bg-white text-slate-800 text-sm font-medium cursor-pointer"
-                  >
-                    {availableCategories.map(c => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                  {myCategories.length === 0 && (
-                    <p className="text-[11px] text-slate-500 mt-1">
-                      Showing default categories. You can add custom ones in Categories.
-                    </p>
+                    onChange={id => setCategoryId(id)}
+                    onCreateCategory={name => {
+                      const existing = categories.find(
+                        c => c.name.trim().toLowerCase() === name.trim().toLowerCase()
+                      );
+                      if (existing) {
+                        setCategoryId(existing.id);
+                        addToast('info', `"${existing.name}" already exists and has been selected.`);
+                        return;
+                      }
+                      const created = addCategory({
+                        merchantId: activeMerchant.id,
+                        name: name.trim(),
+                        icon: 'Tag',
+                        color: 'blue',
+                        description: `Custom category created by ${activeMerchant.businessName}`
+                      });
+                      setCategoryId(created.id);
+                    }}
+                  />
+
+                  {showNewCategoryInput && (
+                    <div className="mt-2 p-3 bg-blue-50/60 border border-blue-200 rounded-xl space-y-2">
+                      <p className="text-[11px] font-medium text-slate-600">
+                        Create a custom category — it will also be added to the Admin categories list automatically.
+                      </p>
+                      <div className="flex items-center gap-2">
+                        <input
+                          id="input-inline-category-name"
+                          type="text"
+                          value={newCategoryName}
+                          onChange={e => setNewCategoryName(e.target.value)}
+                          placeholder="Enter new category name..."
+                          className="flex-1 min-w-0 px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 focus:ring-2 focus:ring-[#2563EB]/25 focus:border-[#2563EB] focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          id="btn-save-inline-category"
+                          onClick={() => {
+                            const trimmed = newCategoryName.trim();
+                            if (!trimmed) {
+                              addToast('error', 'Please enter a category name.');
+                              return;
+                            }
+                            const existing = categories.find(
+                              c => c.name.trim().toLowerCase() === trimmed.toLowerCase()
+                            );
+                            if (existing) {
+                              setCategoryId(existing.id);
+                              setNewCategoryName('');
+                              setShowNewCategoryInput(false);
+                              addToast('info', `"${existing.name}" already exists and has been selected.`);
+                              return;
+                            }
+                            const created = addCategory({
+                              merchantId: activeMerchant.id,
+                              name: trimmed,
+                              icon: 'Tag',
+                              color: 'blue',
+                              description: `Custom category created by ${activeMerchant.businessName}`
+                            });
+                            setCategoryId(created.id);
+                            setNewCategoryName('');
+                            setShowNewCategoryInput(false);
+                          }}
+                          className="px-3.5 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg text-xs font-semibold cursor-pointer shrink-0"
+                        >
+                          Add
+                        </button>
+                      </div>
+                    </div>
                   )}
                 </div>
 

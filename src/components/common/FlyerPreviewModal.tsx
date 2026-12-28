@@ -1,8 +1,21 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Flyer } from '../../types';
 import { useApp } from '../../context/AppContext';
 import { Modal } from './Modal';
-import { Calendar, Clock, Tag, MapPin, Share2, Copy, Check, Ticket, Sparkles, FileText, Download } from 'lucide-react';
+import {
+  Calendar,
+  Clock,
+  MapPin,
+  Share2,
+  Copy,
+  Check,
+  Ticket,
+  Sparkles,
+  FileText,
+  Download,
+  ChevronLeft,
+  ChevronRight
+} from 'lucide-react';
 import { isPdfFlyerAsset, downloadFlyerPdfAsset } from '../../utils/flyerUtils';
 
 interface FlyerPreviewModalProps {
@@ -13,7 +26,12 @@ interface FlyerPreviewModalProps {
 
 export const FlyerPreviewModal: React.FC<FlyerPreviewModalProps> = ({ flyer, isOpen, onClose }) => {
   const { stores, branches, categories, merchants, addToast } = useApp();
-  const [copied, setCopied] = React.useState(false);
+  const [copied, setCopied] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  useEffect(() => {
+    setActiveIndex(0);
+  }, [flyer?.id, isOpen]);
 
   if (!flyer) return null;
 
@@ -21,6 +39,24 @@ export const FlyerPreviewModal: React.FC<FlyerPreviewModalProps> = ({ flyer, isO
   const merchant = merchants.find(m => m.id === flyer.merchantId);
   const category = categories.find(c => c.id === flyer.categoryId);
   const assignedBranches = branches.filter(b => flyer.branchIds.includes(b.id));
+
+  const mediaList =
+    flyer.images && flyer.images.length > 0
+      ? flyer.images
+      : flyer.image
+        ? [flyer.image]
+        : [];
+  const safeIndex = activeIndex >= 0 && activeIndex < mediaList.length ? activeIndex : 0;
+  const currentAsset = mediaList[safeIndex] || flyer.image;
+  const hasMultiple = mediaList.length > 1;
+
+  const handlePrev = () => {
+    setActiveIndex(prev => (prev - 1 + mediaList.length) % mediaList.length);
+  };
+
+  const handleNext = () => {
+    setActiveIndex(prev => (prev + 1) % mediaList.length);
+  };
 
   const handleCopyCoupon = () => {
     if (flyer.couponCode) {
@@ -70,18 +106,21 @@ export const FlyerPreviewModal: React.FC<FlyerPreviewModalProps> = ({ flyer, isO
 
           {/* Flyer Image / PDF Container */}
           <div className="relative aspect-[4/3] bg-slate-200 overflow-hidden group">
-            {isPdfFlyerAsset(flyer.image) ? (
+            {isPdfFlyerAsset(currentAsset) ? (
               <div className="w-full h-full bg-gradient-to-br from-rose-50 via-white to-blue-50 flex flex-col items-center justify-center p-5 text-center gap-2">
                 <div className="w-16 h-16 rounded-2xl bg-rose-100 text-rose-600 border border-rose-200 flex items-center justify-center shadow-sm">
                   <FileText className="w-8 h-8" />
                 </div>
                 <span className="px-2.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold uppercase tracking-wider">
-                  PDF Flyer Catalog
+                  PDF Flyer {hasMultiple ? `(${safeIndex + 1}/${mediaList.length})` : 'Catalog'}
                 </span>
                 <button
                   type="button"
                   onClick={() => {
-                    downloadFlyerPdfAsset(flyer.image, flyer.title);
+                    downloadFlyerPdfAsset(
+                      currentAsset,
+                      hasMultiple ? `${flyer.title}-page-${safeIndex + 1}` : flyer.title
+                    );
                     addToast('success', 'PDF flyer downloaded!');
                   }}
                   className="mt-1 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
@@ -92,17 +131,48 @@ export const FlyerPreviewModal: React.FC<FlyerPreviewModalProps> = ({ flyer, isO
               </div>
             ) : (
               <img
-                src={flyer.image}
-                alt={flyer.title}
+                src={currentAsset}
+                alt={`${flyer.title} page ${safeIndex + 1}`}
                 className="w-full h-full object-cover"
               />
             )}
+
+            {/* Page counter badge */}
+            {hasMultiple && (
+              <span className="absolute top-3 left-3 bg-slate-900/80 backdrop-blur-md text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full">
+                {safeIndex + 1} / {mediaList.length}
+              </span>
+            )}
+
             {flyer.discountPercentage > 0 && (
               <div className="absolute top-3 right-3 bg-gradient-to-r from-[#4285F4] to-blue-600 text-white font-extrabold text-sm px-3 py-1 rounded-full shadow-lg flex items-center gap-1 animate-pulse">
                 <Sparkles className="w-3.5 h-3.5" />
                 {flyer.discountPercentage}% OFF
               </div>
             )}
+
+            {/* Carousel navigation arrows */}
+            {hasMultiple && (
+              <>
+                <button
+                  type="button"
+                  onClick={handlePrev}
+                  aria-label="Previous flyer page"
+                  className="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-slate-900/70 hover:bg-slate-900/90 text-white flex items-center justify-center shadow-md cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleNext}
+                  aria-label="Next flyer page"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-slate-900/70 hover:bg-slate-900/90 text-white flex items-center justify-center shadow-md cursor-pointer"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </>
+            )}
+
             <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between text-[10px] text-white">
               <span className="bg-slate-900/80 backdrop-blur-md px-2 py-0.5 rounded-md flex items-center gap-1 font-medium">
                 <Calendar className="w-3 h-3 text-blue-200" />
@@ -114,6 +184,35 @@ export const FlyerPreviewModal: React.FC<FlyerPreviewModalProps> = ({ flyer, isO
               </span>
             </div>
           </div>
+
+          {/* Multi-page Thumbnail Strip */}
+          {hasMultiple && (
+            <div className="px-3 pt-2.5 flex items-center gap-1.5 overflow-x-auto bg-white border-b border-slate-100 pb-2">
+              {mediaList.map((asset, idx) => {
+                const isActive = idx === safeIndex;
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setActiveIndex(idx)}
+                    className={`relative w-11 h-11 rounded-lg overflow-hidden shrink-0 border-2 transition-all cursor-pointer ${
+                      isActive ? 'border-[#2563EB] scale-105' : 'border-slate-200 opacity-75 hover:opacity-100'
+                    }`}
+                    title={`Page ${idx + 1}`}
+                  >
+                    {isPdfFlyerAsset(asset) ? (
+                      <div className="w-full h-full bg-rose-50 flex flex-col items-center justify-center text-rose-600">
+                        <FileText className="w-4 h-4" />
+                        <span className="text-[8px] font-bold">PDF</span>
+                      </div>
+                    ) : (
+                      <img src={asset} alt={`Page ${idx + 1}`} className="w-full h-full object-cover" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           {/* Flyer Body Details */}
           <div className="p-4 space-y-3.5 flex-1">

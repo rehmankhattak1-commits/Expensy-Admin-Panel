@@ -342,10 +342,17 @@ export const BranchesManager: React.FC = () => {
                 <label className="block font-semibold text-slate-700 mb-1">Phone Contact</label>
                 <input
                   id="input-branch-phone"
-                  type="text"
-                  placeholder="+971 4 333 1122"
+                  type="tel"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  placeholder="e.g. 97143331122"
                   value={phone}
-                  onChange={e => setPhone(e.target.value)}
+                  onChange={e => setPhone(e.target.value.replace(/\D/g, ''))}
+                  onKeyDown={e => {
+                    if (e.key.length === 1 && !/[0-9]/.test(e.key) && !e.ctrlKey && !e.metaKey) {
+                      e.preventDefault();
+                    }
+                  }}
                   className="w-full px-3 py-2 border border-slate-200 rounded-xl"
                 />
               </div>

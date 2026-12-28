@@ -1,19 +1,31 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
-import { User, Save, Upload, Camera, Link as LinkIcon, RotateCcw } from 'lucide-react';
+import { User, Save, Upload, Camera, Link as LinkIcon, Eye, EyeOff, Lock } from 'lucide-react';
 
 export const MerchantProfile: React.FC = () => {
   const { activeMerchant, updateMerchant, addToast } = useApp();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  if (!activeMerchant) return null;
-
-  const [businessName, setBusinessName] = useState(activeMerchant.businessName);
-  const [ownerName, setOwnerName] = useState(activeMerchant.ownerName);
-  const [email, setEmail] = useState(activeMerchant.email);
-  const [phone, setPhone] = useState(activeMerchant.phone);
-  const [logo, setLogo] = useState(activeMerchant.logo);
+  const [businessName, setBusinessName] = useState(activeMerchant?.businessName || '');
+  const [ownerName, setOwnerName] = useState(activeMerchant?.ownerName || '');
+  const [email, setEmail] = useState(activeMerchant?.email || '');
+  const [phone, setPhone] = useState(activeMerchant?.phone || '');
+  const [logo, setLogo] = useState(activeMerchant?.logo || '');
+  const [password, setPassword] = useState(activeMerchant?.password || 'merchant123');
+  const [showPassword, setShowPassword] = useState(false);
   const [showUrlInput, setShowUrlInput] = useState(false);
+
+  useEffect(() => {
+    if (!activeMerchant) return;
+    setBusinessName(activeMerchant.businessName);
+    setOwnerName(activeMerchant.ownerName);
+    setEmail(activeMerchant.email);
+    setPhone(activeMerchant.phone);
+    setLogo(activeMerchant.logo);
+    setPassword(activeMerchant.password || 'merchant123');
+  }, [activeMerchant?.id]);
+
+  if (!activeMerchant) return null;
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -35,12 +47,18 @@ export const MerchantProfile: React.FC = () => {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const nextPassword = password.trim();
+    if (!nextPassword) {
+      addToast('error', 'Password cannot be empty.');
+      return;
+    }
     updateMerchant(activeMerchant.id, {
       businessName,
       ownerName,
       email,
       phone,
-      logo
+      logo,
+      password: nextPassword
     });
     addToast('success', 'Merchant profile updated successfully.');
   };
@@ -174,11 +192,51 @@ export const MerchantProfile: React.FC = () => {
             <label className="block text-xs font-semibold text-slate-700 mb-1">Phone Number</label>
             <input
               id="input-profile-phone"
-              type="text"
+              type="tel"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              placeholder="e.g. 971501234567"
               value={phone}
-              onChange={e => setPhone(e.target.value)}
+              onChange={e => setPhone(e.target.value.replace(/\D/g, ''))}
+              onKeyDown={e => {
+                if (e.key.length === 1 && !/[0-9]/.test(e.key) && !e.ctrlKey && !e.metaKey) {
+                  e.preventDefault();
+                }
+              }}
               className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#4285F4]"
             />
+          </div>
+
+          <div className="md:col-span-2">
+            <label htmlFor="input-profile-password" className="block text-xs font-semibold text-slate-700 mb-1">
+              Login Password
+            </label>
+            <div className="relative">
+              <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                id="input-profile-password"
+                type={showPassword ? 'text' : 'password'}
+                required
+                value={password}
+                onChange={e => setPassword(e.target.value)}
+                placeholder="Enter new password"
+                autoComplete="new-password"
+                className="w-full pl-10 pr-11 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#4285F4] focus:outline-none"
+              />
+              <button
+                type="button"
+                id="btn-toggle-profile-password"
+                onClick={() => setShowPassword(prev => !prev)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                title={showPassword ? 'Hide password' : 'Show password'}
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+            <p className="text-[11px] text-slate-500 mt-1">
+              You can update your login password here. Click the eye icon to show or hide it.
+            </p>
           </div>
         </div>
 

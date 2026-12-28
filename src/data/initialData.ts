@@ -227,42 +227,123 @@ export const INITIAL_BRANCHES: Branch[] = [
   }
 ];
 
-export const INITIAL_CATEGORIES: Category[] = [
+export const GLOBAL_DEFAULT_CATEGORIES: Category[] = [
   {
-    id: 'cat_1',
-    merchantId: 'mer_1',
-    name: 'Weekly Grocery Deals',
-    icon: 'ShoppingBag',
-    description: 'Weekly essentials, pantry refills, and fresh deals'
-  },
-  {
-    id: 'cat_2',
-    merchantId: 'mer_1',
-    name: 'Fresh Fruits & Veggies',
-    icon: 'Apple',
-    description: 'Farm fresh produce delivered daily'
-  },
-  {
-    id: 'cat_3',
-    merchantId: 'mer_1',
-    name: 'Electronics & Smart Tech',
+    id: 'cat_consumer_electronics',
+    merchantId: 'global',
+    name: 'Consumer Electronics',
     icon: 'Smartphone',
-    description: 'Laptops, smartphones, audio and smart home deals'
+    color: 'indigo',
+    description: 'Smartphones, laptops, audio, wearables, and personal electronics'
   },
   {
-    id: 'cat_4',
-    merchantId: 'mer_2',
-    name: 'Summer Fashion Festival',
+    id: 'cat_home_appliances',
+    merchantId: 'global',
+    name: 'Home Appliances',
+    icon: 'Tv',
+    color: 'blue',
+    description: 'TVs, refrigerators, washing machines, air conditioners, and small appliances'
+  },
+  {
+    id: 'cat_apparel_fashion',
+    merchantId: 'global',
+    name: 'Apparel & Fashion',
     icon: 'Shirt',
-    description: 'Seasonal apparel, footwear and accessories'
+    color: 'rose',
+    description: 'Men, women, and kids clothing, seasonal wear, and fashion collections'
   },
   {
-    id: 'cat_5',
-    merchantId: 'mer_3',
-    name: 'Organic Superfoods',
-    icon: 'Leaf',
-    description: 'Organic berries, nuts, cold pressed juices and bio-pastry'
+    id: 'cat_footwear_accessories',
+    merchantId: 'global',
+    name: 'Footwear & Accessories',
+    icon: 'Footprints',
+    color: 'purple',
+    description: 'Shoes, sneakers, sandals, bags, belts, watches, and jewelry'
+  },
+  {
+    id: 'cat_beauty_personal_care',
+    merchantId: 'global',
+    name: 'Beauty & Personal Care',
+    icon: 'Sparkles',
+    color: 'rose',
+    description: 'Skincare, cosmetics, fragrances, haircare, and grooming essentials'
+  },
+  {
+    id: 'cat_health_medical',
+    merchantId: 'global',
+    name: 'Health & Medical',
+    icon: 'HeartPulse',
+    color: 'emerald',
+    description: 'Pharmacy items, vitamins, supplements, wellness, and medical supplies'
+  },
+  {
+    id: 'cat_food_beverages_grocery',
+    merchantId: 'global',
+    name: 'Food, Beverages & Grocery',
+    icon: 'ShoppingBag',
+    color: 'amber',
+    description: 'Daily groceries, fresh produce, pantry staples, snacks, and drinks'
+  },
+  {
+    id: 'cat_home_kitchen_furniture',
+    merchantId: 'global',
+    name: 'Home, Kitchen & Furniture',
+    icon: 'Home',
+    color: 'cyan',
+    description: 'Cookware, dining essentials, home decor, bedding, and furniture'
+  },
+  {
+    id: 'cat_construction_hardware',
+    merchantId: 'global',
+    name: 'Construction & Hardware',
+    icon: 'Hammer',
+    color: 'orange',
+    description: 'Power tools, building materials, electrical fittings, and hardware supplies'
+  },
+  {
+    id: 'cat_automotive_parts',
+    merchantId: 'global',
+    name: 'Automotive & Parts',
+    icon: 'Car',
+    color: 'blue',
+    description: 'Car accessories, spare parts, tires, oils, and maintenance gear'
+  },
+  {
+    id: 'cat_packaging_printing',
+    merchantId: 'global',
+    name: 'Packaging & Printing',
+    icon: 'Package',
+    color: 'indigo',
+    description: 'Boxes, labels, bags, commercial printing, and shipping supplies'
+  },
+  {
+    id: 'cat_sports_toys_hobbies',
+    merchantId: 'global',
+    name: 'Sports, Toys & Hobbies',
+    icon: 'Trophy',
+    color: 'emerald',
+    description: 'Fitness equipment, outdoor gear, kids toys, games, and hobby kits'
+  },
+  {
+    id: 'cat_agriculture_pets',
+    merchantId: 'global',
+    name: 'Agriculture & Pets',
+    icon: 'Sprout',
+    color: 'emerald',
+    description: 'Garden supplies, farming essentials, seeds, pet food, and pet care'
+  },
+  {
+    id: 'cat_industrial_machinery',
+    merchantId: 'global',
+    name: 'Industrial & Machinery',
+    icon: 'Factory',
+    color: 'orange',
+    description: 'Heavy equipment, factory tools, motors, safety gear, and industrial supplies'
   }
+];
+
+export const INITIAL_CATEGORIES: Category[] = [
+  ...GLOBAL_DEFAULT_CATEGORIES
 ];
 
 export const INITIAL_FLYERS: Flyer[] = [
