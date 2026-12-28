@@ -8,7 +8,7 @@ export const ToastNotifications: React.FC = () => {
   if (toasts.length === 0) return null;
 
   return (
-    <div id="toast-container" className="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-md w-full px-4">
+    <div id="toast-container" className="fixed bottom-4 left-0 right-0 sm:left-auto sm:right-5 z-[100] flex flex-col gap-2 sm:max-w-md w-full px-4 pointer-events-none">
       {toasts.map(toast => {
         let bgClass = 'bg-slate-900 border-slate-700 text-white';
         let Icon = Info;
@@ -32,7 +32,7 @@ export const ToastNotifications: React.FC = () => {
           <div
             key={toast.id}
             id={`toast-${toast.id}`}
-            className={`flex items-center justify-between p-3.5 rounded-xl border shadow-xl backdrop-blur-md transition-all duration-300 animate-in fade-in slide-in-from-bottom-2 ${bgClass}`}
+            className={`pointer-events-auto flex items-center justify-between p-3.5 rounded-xl border shadow-xl backdrop-blur-md transition-all duration-300 animate-in fade-in slide-in-from-bottom-2 ${bgClass}`}
           >
             <div className="flex items-center gap-3">
               <Icon className={`w-5 h-5 flex-shrink-0 ${iconColor}`} />
