@@ -55,6 +55,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileMenu }) => {
     categories: 'Shopping Categories',
     'app-banners': 'App Banner',
     offers: 'App Banner',
+    'sale-items': 'Sale Items',
     coupons: 'Promo Coupons',
     subscription: 'My Subscription',
     profile: 'Business Profile',

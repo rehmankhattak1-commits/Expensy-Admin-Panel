@@ -8,6 +8,7 @@ import {
   Category,
   Flyer,
   OfferBanner,
+  SaleItem,
   Coupon,
   PaymentRecord,
   SubscriptionPlan,
@@ -31,7 +32,7 @@ import {
   INITIAL_SETTINGS,
   INITIAL_CONCERN_REPORTS
 } from '../data/initialData';
-import { cleanExpiredFlyers, cleanExpiredCoupons } from '../utils/flyerUtils';
+import { cleanExpiredFlyers, cleanExpiredCoupons, cleanExpiredSaleItems } from '../utils/flyerUtils';
 
 const ensureDefaultCategories = (list: Category[]): Category[] => {
   const existingNames = new Set<string>();
@@ -132,6 +133,7 @@ interface AppContextType {
   categories: Category[];
   flyers: Flyer[];
   offerBanners: OfferBanner[];
+  saleItems: SaleItem[];
   coupons: Coupon[];
   payments: PaymentRecord[];
   notifications: AppNotification[];
@@ -175,6 +177,10 @@ interface AppContextType {
   addOfferBanner: (banner: Omit<OfferBanner, 'id'>) => void;
   updateOfferBanner: (id: string, updates: Partial<OfferBanner>) => void;
   deleteOfferBanner: (id: string) => void;
+
+  addSaleItem: (item: Omit<SaleItem, 'id'>) => void;
+  deleteSaleItem: (id: string) => void;
+  updateSaleItemStatus: (id: string, status: SaleItem['status']) => void;
   
   addCoupon: (coupon: Omit<Coupon, 'id' | 'timesUsed'>) => void;
   updateCoupon: (id: string, updates: Partial<Coupon>) => void;
@@ -259,6 +265,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return saved ? JSON.parse(saved) : INITIAL_OFFER_BANNERS;
   });
 
+  const [saleItems, setSaleItems] = useState<SaleItem[]>(() => {
+    const saved = localStorage.getItem('expensy_sale_items');
+    if (!saved) return [];
+    try {
+      const parsed = JSON.parse(saved);
+      return Array.isArray(parsed) ? cleanExpiredSaleItems(parsed) : [];
+    } catch {
+      return [];
+    }
+  });
+
   const [coupons, setCoupons] = useState<Coupon[]>(() => {
     const saved = localStorage.getItem('expensy_coupons');
     const loaded = saved ? JSON.parse(saved) : INITIAL_COUPONS;
@@ -323,6 +340,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (remote.categories) setCategories(ensureDefaultCategories(remote.categories));
         if (remote.flyers) setFlyers(remote.flyers);
         if (remote.offerBanners) setOfferBanners(remote.offerBanners);
+        if (Array.isArray(remote.saleItems)) setSaleItems(cleanExpiredSaleItems(remote.saleItems));
         if (remote.coupons) setCoupons(remote.coupons);
         if (remote.payments) setPayments(remote.payments);
         if (remote.notifications) setNotifications(remote.notifications);
@@ -351,8 +369,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Supabase: save every Admin Panel change to the database
   useEffect(() => {
     if (!supabaseLoaded) return;
-    saveAdminState({ plans, merchants, stores, branches, categories, flyers, offerBanners, coupons, payments, notifications, settings, concernReports });
-  }, [supabaseLoaded, plans, merchants, stores, branches, categories, flyers, offerBanners, coupons, payments, notifications, settings, concernReports]);
+    saveAdminState({ plans, merchants, stores, branches, categories, flyers, offerBanners, saleItems, coupons, payments, notifications, settings, concernReports });
+  }, [supabaseLoaded, plans, merchants, stores, branches, categories, flyers, offerBanners, saleItems, coupons, payments, notifications, settings, concernReports]);
 
   // Sync state to local storage
   useEffect(() => {
@@ -406,6 +424,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     localStorage.setItem('expensy_offer_banners', JSON.stringify(offerBanners));
   }, [offerBanners]);
+
+  useEffect(() => {
+    localStorage.setItem('expensy_sale_items', JSON.stringify(saleItems));
+  }, [saleItems]);
 
   useEffect(() => {
     localStorage.setItem('expensy_coupons', JSON.stringify(coupons));
@@ -472,6 +494,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           return cleaned;
         }
         return prevCoupons;
+      });
+      setSaleItems(prevItems => {
+        const cleaned = cleanExpiredSaleItems(prevItems);
+        if (cleaned.length !== prevItems.length) {
+          return cleaned;
+        }
+        return prevItems;
       });
     };
 
@@ -921,6 +950,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     addToast('info', 'Offer banner deleted.');
   };
 
+  const addSaleItem = (itemData: Omit<SaleItem, 'id'>) => {
+    const id = `sale_${Date.now()}`;
+    const saleItem: SaleItem = { ...itemData, id };
+    setSaleItems(prev => [saleItem, ...prev]);
+    addToast('success', `Sale item "${saleItem.name}" added — live in app!`);
+  };
+
+  const deleteSaleItem = (id: string) => {
+    setSaleItems(prev => prev.filter(item => item.id !== id));
+    addToast('info', 'Sale item deleted.');
+  };
+
+  const updateSaleItemStatus = (id: string, status: SaleItem['status']) => {
+    setSaleItems(prev =>
+      prev.map(item => (item.id === id ? { ...item, status } : item))
+    );
+    addToast('success', `Sale item set to ${status === 'active' ? 'Active' : 'Inactive'}.`);
+  };
+
   const addCoupon = (couponData: Omit<Coupon, 'id' | 'timesUsed'>) => {
     const id = `coup_${Date.now()}`;
     const coupon: Coupon = { ...couponData, id, timesUsed: 0 };
@@ -1006,6 +1054,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         categories,
         flyers,
         offerBanners,
+        saleItems,
         coupons,
         payments,
         notifications,
@@ -1041,6 +1090,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addOfferBanner,
         updateOfferBanner,
         deleteOfferBanner,
+        addSaleItem,
+        deleteSaleItem,
+        updateSaleItemStatus,
         addCoupon,
         updateCoupon,
         deleteCoupon,

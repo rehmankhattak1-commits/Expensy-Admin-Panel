@@ -130,6 +130,19 @@ export interface OfferBanner {
   expiryDate: string;
 }
 
+export interface SaleItem {
+  id: string;
+  storeId: string;
+  merchantId: string;
+  name: string;
+  oldPrice: number;
+  newPrice: number;
+  kind: 'flash' | 'clearance';
+  endsAt: string;
+  imageUrl: string;
+  status: 'active' | 'inactive';
+}
+
 export interface Coupon {
   id: string;
   merchantId: string;

@@ -22,7 +22,8 @@ import {
   X,
   PanelLeftClose,
   PanelLeftOpen,
-  Inbox
+  Inbox,
+  Zap
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -53,6 +54,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'merchants', label: 'Merchants', icon: Users },
     { id: 'categories', label: 'Categories', icon: Tags },
     { id: 'app-banners', label: 'App Banner', icon: ImageIcon },
+    { id: 'sale-items', label: 'Sale Items', icon: Zap },
     { id: 'subscriptions', label: 'Subscriptions', icon: CreditCard },
     { id: 'payments', label: 'Payments & Dues', icon: Receipt },
     { id: 'contact-us', label: 'Contact Us Inbox', icon: Inbox },
@@ -65,6 +67,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'stores', label: 'Stores', icon: Store },
     { id: 'branches', label: 'Branches', icon: GitBranch },
     { id: 'flyers', label: 'Flyers', icon: FileText },
+    { id: 'sale-items', label: 'Sale Items', icon: Zap },
     { id: 'coupons', label: 'Coupons', icon: Ticket },
     { id: 'subscription', label: 'Subscription', icon: CreditCard },
     { id: 'payments', label: 'Payments', icon: Receipt },

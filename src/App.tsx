@@ -21,6 +21,7 @@ import { PaymentsAndDues } from './components/superadmin/PaymentsAndDues';
 import { SuperAdminReports } from './components/superadmin/SuperAdminReports';
 import { SuperAdminSettings } from './components/superadmin/SuperAdminSettings';
 import { ContactUsInbox } from './components/superadmin/ContactUsInbox';
+import { SaleItemsManager } from './components/superadmin/SaleItemsManager';
 
 // Merchant Views
 import { MerchantDashboard } from './components/merchant/MerchantDashboard';
@@ -90,6 +91,8 @@ const MainContent: React.FC = () => {
       case 'app-banners':
       case 'offers':
         return <AppBannersManager />;
+      case 'sale-items':
+        return <SaleItemsManager mode="super_admin" />;
       case 'subscriptions':
         return <SubscriptionsManager />;
       case 'payments':
@@ -115,6 +118,8 @@ const MainContent: React.FC = () => {
         return <BranchesManager />;
       case 'flyers':
         return <FlyersManager />;
+      case 'sale-items':
+        return <SaleItemsManager mode="merchant" />;
       case 'coupons':
         return <CouponsManager />;
       case 'subscription':

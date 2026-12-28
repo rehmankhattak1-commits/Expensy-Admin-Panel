@@ -61,6 +61,24 @@ export const cleanExpiredCoupons = <T extends { validUntil: string }>(coupons: T
 };
 
 /**
+ * Checks whether a sale item has reached or passed its endsAt date/time.
+ * Items with no endsAt are kept until manually deleted.
+ */
+export const isSaleItemExpired = (endsAt?: string, nowMs = Date.now()): boolean => {
+  if (!endsAt) return false;
+  const endsMs = getFlyerExpiryTimestamp(endsAt);
+  return endsMs !== Infinity && nowMs >= endsMs;
+};
+
+/**
+ * Filters out expired sale items immediately when their sale ends,
+ * removing both the item record and its embedded imageUrl media data.
+ */
+export const cleanExpiredSaleItems = <T extends { endsAt: string }>(items: T[], nowMs = Date.now()): T[] => {
+  return items.filter(item => !isSaleItemExpired(item.endsAt, nowMs));
+};
+
+/**
  * Returns human-readable auto-deletion status and countdown information.
  */
 export const getFlyerExpiryStatus = (expiryDateStr: string, nowMs = Date.now()) => {
