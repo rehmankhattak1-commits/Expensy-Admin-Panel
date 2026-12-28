@@ -33,6 +33,7 @@ import {
 import {
   BarChart,
   Bar,
+  Cell,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -126,15 +127,28 @@ export const MerchantDashboard: React.FC = () => {
   const engagementTotals = useMemo(() => {
     const sumViews = engagementRows.reduce((acc, r) => acc + r.Views, 0);
     const avgViews = engagementRows.length > 0 ? Math.round(sumViews / engagementRows.length) : 0;
-    const peak = engagementRows.reduce<EngagementReportRow | null>(
-      (best, cur) => (!best || cur.Views > best.Views ? cur : best),
-      null
-    );
+    const peakViews =
+      engagementRows.length > 0
+        ? Math.max(...engagementRows.map(r => r.Views))
+        : 0;
+    const peakRows =
+      peakViews > 0
+        ? engagementRows.filter(r => r.Views === peakViews)
+        : [];
+    const peakDates = new Set(peakRows.map(r => r.date));
+    const peakLabel =
+      peakRows.length > 0
+        ? peakRows.map(r => `${r.dayName}, ${r.label}`).join(', ')
+        : 'N/A';
+
     return {
       sumViews,
       avgViews,
-      peakLabel: peak ? `${peak.dayName}, ${peak.label}` : 'N/A',
-      peakViews: peak ? peak.Views : 0
+      peakRows,
+      peakDates,
+      peakCount: peakRows.length,
+      peakLabel,
+      peakViews
     };
   }, [engagementRows]);
 
@@ -185,7 +199,8 @@ export const MerchantDashboard: React.FC = () => {
         totalViews: engagementTotals.sumViews,
         avgViews: engagementTotals.avgViews,
         peakLabel: engagementTotals.peakLabel,
-        peakViews: engagementTotals.peakViews
+        peakViews: engagementTotals.peakViews,
+        peakCount: engagementTotals.peakCount
       });
       addToast('success', 'PDF engagement report downloaded.');
     } catch {
@@ -447,24 +462,48 @@ export const MerchantDashboard: React.FC = () => {
           </div>
 
           {/* Summary KPI Strip */}
-          <div className="grid grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
             <div className="p-2.5 rounded-xl bg-blue-50/70 border border-blue-100 min-w-0">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 block truncate">Total Views</span>
-              <span className="text-base sm:text-lg font-black text-slate-900 leading-tight block mt-0.5 truncate">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 block whitespace-nowrap">Total Views</span>
+              <span className="text-base sm:text-lg font-black text-slate-900 leading-tight block mt-0.5 tabular-nums">
                 {engagementTotals.sumViews.toLocaleString()}
               </span>
             </div>
             <div className="p-2.5 rounded-xl bg-indigo-50/70 border border-indigo-100 min-w-0">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-700 block truncate">Daily Avg</span>
-              <span className="text-base sm:text-lg font-black text-slate-900 leading-tight block mt-0.5 truncate">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-700 block whitespace-nowrap">Daily Avg</span>
+              <span className="text-base sm:text-lg font-black text-slate-900 leading-tight block mt-0.5 tabular-nums">
                 {engagementTotals.avgViews.toLocaleString()}
               </span>
             </div>
-            <div className="p-2.5 rounded-xl bg-amber-50/70 border border-amber-100 min-w-0">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700 block truncate">Peak Day</span>
-              <span className="text-xs sm:text-sm font-black text-slate-900 leading-tight block mt-1 truncate">
-                {engagementTotals.peakLabel}
-              </span>
+            <div className="col-span-2 sm:col-span-1 p-2.5 rounded-xl bg-amber-50/70 border border-amber-200/80 min-w-0">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700 whitespace-nowrap">
+                  {engagementTotals.peakCount > 1
+                    ? `Peak Days (${engagementTotals.peakCount})`
+                    : 'Peak Day'}
+                </span>
+                {engagementTotals.peakViews > 0 && (
+                  <span className="text-[10px] font-bold text-amber-600 tabular-nums whitespace-nowrap">
+                    {engagementTotals.peakViews.toLocaleString()} views{engagementTotals.peakCount > 1 ? ' ea' : ''}
+                  </span>
+                )}
+              </div>
+              {engagementTotals.peakCount <= 1 ? (
+                <span className="text-xs sm:text-sm font-black text-slate-900 leading-tight block mt-1">
+                  {engagementTotals.peakLabel}
+                </span>
+              ) : (
+                <div className="flex flex-wrap gap-1 mt-1.5">
+                  {engagementTotals.peakRows.map(pr => (
+                    <span
+                      key={pr.date}
+                      className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-white border border-amber-200 text-[11px] font-black text-amber-900 whitespace-nowrap"
+                    >
+                      {pr.dayName}, {pr.label}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 
@@ -481,6 +520,10 @@ export const MerchantDashboard: React.FC = () => {
                     <linearGradient id="viewsBarGradient" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0%" stopColor="#1E62EC" stopOpacity={0.95} />
                       <stop offset="100%" stopColor="#60A5FA" stopOpacity={0.55} />
+                    </linearGradient>
+                    <linearGradient id="peakBarGradient" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#F59E0B" stopOpacity={0.98} />
+                      <stop offset="100%" stopColor="#FBBF24" stopOpacity={0.7} />
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
@@ -507,15 +550,23 @@ export const MerchantDashboard: React.FC = () => {
                       if (!active || !payload || payload.length === 0) return null;
                       const row = payload[0]?.payload as EngagementReportRow | undefined;
                       if (!row) return null;
+                      const isPeak = engagementTotals.peakDates.has(row.date);
                       return (
-                        <div className="bg-slate-900 text-white rounded-xl p-3 shadow-xl border border-slate-700/80 text-xs space-y-1.5 min-w-[155px]">
-                          <div className="font-black text-slate-100 border-b border-slate-700 pb-1 flex items-center justify-between gap-3">
-                            <span>{row.dayName}, {row.label}</span>
+                        <div className="bg-slate-900 text-white rounded-xl p-3 shadow-xl border border-slate-700/80 text-xs space-y-1.5 min-w-[165px]">
+                          <div className="font-black text-slate-100 border-b border-slate-700 pb-1 flex items-center justify-between gap-2">
+                            <span className="flex items-center gap-1.5">
+                              {row.dayName}, {row.label}
+                              {isPeak && (
+                                <span className="px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-300 text-[9px] font-bold whitespace-nowrap">
+                                  Peak Day
+                                </span>
+                              )}
+                            </span>
                             <span className="text-[10px] font-mono text-slate-400">{row.date}</span>
                           </div>
                           <div className="flex items-center justify-between gap-3">
-                            <span className="flex items-center gap-1.5 text-blue-300 font-semibold">
-                              <span className="w-2 h-2 rounded-sm bg-[#3B82F6] inline-block" />
+                            <span className={`flex items-center gap-1.5 font-semibold ${isPeak ? 'text-amber-300' : 'text-blue-300'}`}>
+                              <span className={`w-2 h-2 rounded-sm inline-block ${isPeak ? 'bg-amber-400' : 'bg-[#3B82F6]'}`} />
                               Flyer Views
                             </span>
                             <span className="font-black font-mono text-white">{row.Views.toLocaleString()}</span>
@@ -527,20 +578,36 @@ export const MerchantDashboard: React.FC = () => {
                   <Bar
                     dataKey="Views"
                     name="Flyer Views"
-                    fill="url(#viewsBarGradient)"
                     radius={[6, 6, 0, 0]}
                     maxBarSize={32}
-                  />
+                  >
+                    {engagementRows.map(entry => (
+                      <Cell
+                        key={entry.date}
+                        fill={
+                          engagementTotals.peakDates.has(entry.date)
+                            ? 'url(#peakBarGradient)'
+                            : 'url(#viewsBarGradient)'
+                        }
+                      />
+                    ))}
+                  </Bar>
                 </BarChart>
               </ResponsiveContainer>
             )}
           </div>
 
           {/* Clean Responsive Legend */}
-          <div className="flex items-center justify-center pt-2 border-t border-slate-100 text-[11px] font-bold">
+          <div className="flex flex-wrap items-center justify-center gap-4 pt-2 border-t border-slate-100 text-[11px] font-bold">
             <span className="flex items-center gap-1.5 text-slate-700 whitespace-nowrap">
               <span className="w-3 h-3 rounded-sm bg-[#1E62EC] inline-block shrink-0" />
               Flyer Views
+            </span>
+            <span className="flex items-center gap-1.5 text-amber-700 whitespace-nowrap">
+              <span className="w-3 h-3 rounded-sm bg-amber-500 inline-block shrink-0" />
+              {engagementTotals.peakCount > 1
+                ? `Peak Days (${engagementTotals.peakCount})`
+                : 'Peak Day'}
             </span>
           </div>
         </div>

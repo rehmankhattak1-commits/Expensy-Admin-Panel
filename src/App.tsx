@@ -20,6 +20,7 @@ import { SubscriptionsManager } from './components/superadmin/SubscriptionsManag
 import { PaymentsAndDues } from './components/superadmin/PaymentsAndDues';
 import { SuperAdminReports } from './components/superadmin/SuperAdminReports';
 import { SuperAdminSettings } from './components/superadmin/SuperAdminSettings';
+import { ContactUsInbox } from './components/superadmin/ContactUsInbox';
 
 // Merchant Views
 import { MerchantDashboard } from './components/merchant/MerchantDashboard';
@@ -93,6 +94,8 @@ const MainContent: React.FC = () => {
         return <SubscriptionsManager />;
       case 'payments':
         return <PaymentsAndDues />;
+      case 'contact-us':
+        return <ContactUsInbox />;
       case 'reports':
         return <SuperAdminReports />;
       case 'settings':

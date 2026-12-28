@@ -13,25 +13,6 @@ import {
   ChevronRight
 } from 'lucide-react';
 
-const PRESET_BANNER_IMAGES = [
-  {
-    label: 'Supermarket Special',
-    url: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=1200&q=80'
-  },
-  {
-    label: 'Fashion & Style',
-    url: 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=1200&q=80'
-  },
-  {
-    label: 'Electronics Deals',
-    url: 'https://images.unsplash.com/photo-1519389950473-47ba0277781c?auto=format&fit=crop&w=1200&q=80'
-  },
-  {
-    label: 'Mega Savings',
-    url: 'https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?auto=format&fit=crop&w=1200&q=80'
-  }
-];
-
 export const AppBannersManager: React.FC = () => {
   const {
     offerBanners,
@@ -489,7 +470,7 @@ export const AppBannersManager: React.FC = () => {
                   <div className="flex flex-wrap items-center justify-between gap-2 px-1">
                     <div className="min-w-0">
                       <p className="text-[11px] font-bold text-slate-800 truncate">
-                        {imageFileName || 'Selected Sample Banner'}
+                        {imageFileName || 'Uploaded Banner Image'}
                       </p>
                       {imageFileSize && (
                         <p className="text-[10px] text-slate-400 font-semibold">{imageFileSize}</p>
@@ -518,30 +499,6 @@ export const AppBannersManager: React.FC = () => {
                 </div>
               )}
 
-              {/* Preset Sample Images */}
-              <div className="mt-3 space-y-1">
-                <span className="text-[11px] font-bold text-slate-500 block">Quick Sample Banner Images:</span>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {PRESET_BANNER_IMAGES.map((preset, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => {
-                        setImageUrl(preset.url);
-                        setImageFileName(preset.label);
-                        setImageFileSize('');
-                        if (fileInputRef.current) fileInputRef.current.value = '';
-                      }}
-                      className={`p-1.5 border rounded-xl text-left transition-all relative overflow-hidden group cursor-pointer ${
-                        imageUrl === preset.url ? 'border-[#4285F4] bg-blue-50/50 ring-2 ring-blue-400' : 'border-slate-200 hover:border-slate-300'
-                      }`}
-                    >
-                      <img src={preset.url} alt={preset.label} className="w-full h-12 object-cover rounded-lg mb-1" />
-                      <span className="text-[10px] font-bold text-slate-700 block truncate">{preset.label}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
             </div>
 
             {/* Target Store Selection (Optional) */}

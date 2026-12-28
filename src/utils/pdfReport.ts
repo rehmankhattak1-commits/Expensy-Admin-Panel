@@ -16,6 +16,7 @@ export interface EngagementReportPayload {
   avgViews: number;
   peakLabel: string;
   peakViews: number;
+  peakCount?: number;
 }
 
 const escapePdfText = (value: string): string => {
@@ -92,18 +93,56 @@ const buildPdfBlob = (payload: EngagementReportPayload): Blob => {
   const kpiGap = 12;
   const kpiWidth = (contentWidth - kpiGap * 2) / 3;
   const kpiHeight = 56;
+  const isMultiPeak = Boolean(payload.peakCount && payload.peakCount > 1);
   const kpis = [
-    { label: 'TOTAL FLYER VIEWS', value: payload.totalViews.toLocaleString(), color: '0.12 0.38 0.93' },
-    { label: 'DAILY AVERAGE VIEWS', value: payload.avgViews.toLocaleString(), color: '0.31 0.27 0.90' },
-    { label: 'PEAK DAY', value: payload.peakLabel, sub: `${payload.peakViews.toLocaleString()} views`, color: '0.85 0.47 0.02' },
+    { label: 'TOTAL FLYER VIEWS', value: payload.totalViews.toLocaleString(), color: '0.12 0.38 0.93', sub: '' },
+    { label: 'DAILY AVERAGE VIEWS', value: payload.avgViews.toLocaleString(), color: '0.31 0.27 0.90', sub: '' },
+    {
+      label: isMultiPeak ? `PEAK DAYS (${payload.peakCount})` : 'PEAK DAY',
+      value: payload.peakLabel,
+      sub: isMultiPeak
+        ? `${payload.peakViews.toLocaleString()} views each`
+        : `${payload.peakViews.toLocaleString()} views`,
+      color: '0.85 0.47 0.02'
+    },
   ];
+
+  const wrapKpiText = (text: string, maxChars: number): string[] => {
+    if (text.length <= maxChars) return [text];
+    const parts = text.split(', ');
+    const lines: string[] = [];
+    let current = '';
+    for (const part of parts) {
+      const candidate = current ? `${current}, ${part}` : part;
+      if (candidate.length <= maxChars) {
+        current = candidate;
+      } else {
+        if (current) lines.push(current);
+        current = part;
+      }
+    }
+    if (current) lines.push(current);
+    return lines.slice(0, 2).map((line, i, arr) =>
+      i === arr.length - 1 && lines.length > 2 ? `${line.slice(0, Math.max(0, maxChars - 3))}...` : line
+    );
+  };
 
   kpis.forEach((kpi, idx) => {
     const cardX = margin + idx * (kpiWidth + kpiGap);
     stream += drawRect(cardX, cursorY - kpiHeight, kpiWidth, kpiHeight, '0.97 0.98 0.99', '0.88 0.91 0.94');
     stream += drawRect(cardX, cursorY - kpiHeight, 3, kpiHeight, kpi.color);
     stream += drawText(cardX + 10, cursorY - 17, kpi.label, 7, 'F2', '0.42 0.48 0.56');
-    stream += drawText(cardX + 10, cursorY - 38, kpi.value, 14, 'F2', kpi.color);
+    if (idx === 2 && kpi.value.length > 18) {
+      const lines = wrapKpiText(kpi.value, 28);
+      if (lines.length === 1) {
+        stream += drawText(cardX + 10, cursorY - 35, lines[0], 9.5, 'F2', kpi.color);
+      } else {
+        stream += drawText(cardX + 10, cursorY - 29, lines[0], 8, 'F2', kpi.color);
+        stream += drawText(cardX + 10, cursorY - 39, lines[1], 8, 'F2', kpi.color);
+      }
+    } else {
+      stream += drawText(cardX + 10, cursorY - 38, kpi.value, 14, 'F2', kpi.color);
+    }
     if (kpi.sub) {
       stream += drawText(cardX + 10, cursorY - 49, kpi.sub, 7.5, 'F1', '0.42 0.48 0.56');
     }

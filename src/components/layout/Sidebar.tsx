@@ -21,7 +21,8 @@ import {
   LogOut,
   X,
   PanelLeftClose,
-  PanelLeftOpen
+  PanelLeftOpen,
+  Inbox
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -37,7 +38,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
   isCollapsed,
   onToggleCollapse
 }) => {
-  const { role, activeNav, setActiveNav, activeMerchant, logout, currentUser, setRole } = useApp();
+  const { role, activeNav, setActiveNav, activeMerchant, logout, currentUser, setRole, concernReports } = useApp();
+
+  const openContactCount = (concernReports || []).filter(
+    (r: any) =>
+      (r.category === 'Contact Us' || String(r.id).startsWith('contact_')) &&
+      r.status !== 'Resolved' &&
+      r.status !== 'Closed'
+  ).length;
 
   const superAdminNav = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -47,6 +55,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'app-banners', label: 'App Banner', icon: ImageIcon },
     { id: 'subscriptions', label: 'Subscriptions', icon: CreditCard },
     { id: 'payments', label: 'Payments & Dues', icon: Receipt },
+    { id: 'contact-us', label: 'Contact Us Inbox', icon: Inbox },
     { id: 'reports', label: 'Reports', icon: BarChart3 },
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
@@ -178,7 +187,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 }`}
               >
                 <Icon className={`w-[18px] h-[18px] flex-shrink-0 ${isActive ? 'text-white' : 'text-slate-400'}`} />
-                <span className={`truncate ${isCollapsed ? 'lg:hidden' : ''}`}>{item.label}</span>
+                <span className={`truncate flex-1 ${isCollapsed ? 'lg:hidden' : ''}`}>{item.label}</span>
+                {item.id === 'contact-us' && openContactCount > 0 && (
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-slate-950 shrink-0 ${isCollapsed ? 'lg:hidden' : ''}`}>
+                    {openContactCount}
+                  </span>
+                )}
               </button>
             );
           })}

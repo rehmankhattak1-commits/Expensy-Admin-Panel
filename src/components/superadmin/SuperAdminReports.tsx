@@ -128,16 +128,21 @@ const buildMerchantDateWiseRows = (
 const summarizeRows = (rows: EngagementReportRow[]) => {
   const totalViews = rows.reduce((acc, r) => acc + r.Views, 0);
   const avgViews = rows.length > 0 ? Math.round(totalViews / rows.length) : 0;
-  const peak = rows.reduce<EngagementReportRow | null>(
-    (best, cur) => (!best || cur.Views > best.Views ? cur : best),
-    null
-  );
+  const peakViews = rows.length > 0 ? Math.max(...rows.map(r => r.Views)) : 0;
+  const peakRows = peakViews > 0 ? rows.filter(r => r.Views === peakViews) : [];
+  const peakDates = peakRows.map(r => r.date);
   return {
     totalViews,
     avgViews,
-    peakDate: peak ? peak.date : '',
-    peakLabel: peak ? `${peak.dayName}, ${peak.label}` : 'N/A',
-    peakViews: peak ? peak.Views : 0
+    peakRows,
+    peakDates,
+    peakCount: peakRows.length,
+    peakDate: peakRows[0]?.date || '',
+    peakLabel:
+      peakRows.length > 0
+        ? peakRows.map(r => `${r.dayName}, ${r.label}`).join(', ')
+        : 'N/A',
+    peakViews
   };
 };
 
@@ -189,9 +194,9 @@ export const SuperAdminReports: React.FC = () => {
     () =>
       activeRows.map(r => ({
         ...r,
-        isPeak: activeSummary.peakViews > 0 && r.date === activeSummary.peakDate
+        isPeak: activeSummary.peakViews > 0 && activeSummary.peakDates.includes(r.date)
       })),
-    [activeRows, activeSummary.peakDate, activeSummary.peakViews]
+    [activeRows, activeSummary.peakDates, activeSummary.peakViews]
   );
 
   // Filter Merchant-Wise table
@@ -254,7 +259,8 @@ export const SuperAdminReports: React.FC = () => {
       totalViews: activeSummary.totalViews,
       avgViews: activeSummary.avgViews,
       peakLabel: activeSummary.peakLabel,
-      peakViews: activeSummary.peakViews
+      peakViews: activeSummary.peakViews,
+      peakCount: activeSummary.peakCount
     });
 
     addToast('success', `Flyer Views PDF report downloaded for ${businessName}!`);
@@ -276,7 +282,8 @@ export const SuperAdminReports: React.FC = () => {
       totalViews: item.summary.totalViews,
       avgViews: item.summary.avgViews,
       peakLabel: item.summary.peakLabel,
-      peakViews: item.summary.peakViews
+      peakViews: item.summary.peakViews,
+      peakCount: item.summary.peakCount
     });
 
     addToast('success', `PDF report downloaded for ${item.merchant.businessName}!`);
@@ -438,17 +445,35 @@ export const SuperAdminReports: React.FC = () => {
           </div>
         </div>
 
-        <div className="p-5 bg-white rounded-2xl border border-amber-200/70 shadow-xs flex items-center gap-4 min-w-0 bg-gradient-to-br from-white to-amber-50/40">
+        <div className="p-5 bg-white rounded-2xl border border-amber-200/70 shadow-xs flex items-start gap-4 min-w-0 bg-gradient-to-br from-white to-amber-50/40">
           <div className="p-3 bg-amber-100/80 text-amber-600 rounded-xl shrink-0">
             <Award className="w-6 h-6" />
           </div>
-          <div className="min-w-0">
-            <span className="text-xs text-slate-500 font-medium block truncate">Peak Day</span>
-            <div className="text-xl sm:text-2xl font-extrabold text-amber-700 truncate mt-0.5">
-              {activeSummary.peakLabel}
-            </div>
-            <span className="text-[11px] font-semibold text-amber-600 tabular-nums block truncate">
-              {activeSummary.peakViews.toLocaleString()} views on peak day
+          <div className="min-w-0 flex-1">
+            <span className="text-xs text-slate-500 font-medium block truncate">
+              {activeSummary.peakCount > 1
+                ? `Peak Days (${activeSummary.peakCount})`
+                : 'Peak Day'}
+            </span>
+            {activeSummary.peakCount <= 1 ? (
+              <div className="text-xl sm:text-2xl font-extrabold text-amber-700 truncate mt-0.5">
+                {activeSummary.peakLabel}
+              </div>
+            ) : (
+              <div className="flex flex-wrap gap-1.5 mt-1.5">
+                {activeSummary.peakRows.map(pr => (
+                  <span
+                    key={pr.date}
+                    className="inline-flex items-center px-2 py-0.5 rounded-lg bg-amber-100/80 border border-amber-200 text-xs font-extrabold text-amber-800 whitespace-nowrap"
+                  >
+                    {pr.dayName}, {pr.label}
+                  </span>
+                ))}
+              </div>
+            )}
+            <span className="text-[11px] font-semibold text-amber-600 tabular-nums block mt-1">
+              {activeSummary.peakViews.toLocaleString()} views on{' '}
+              {activeSummary.peakCount > 1 ? 'each peak day' : 'peak day'}
             </span>
           </div>
         </div>
@@ -601,13 +626,26 @@ export const SuperAdminReports: React.FC = () => {
                       <td className="px-4 py-3.5 text-right font-semibold text-slate-700 tabular-nums whitespace-nowrap">
                         {item.summary.avgViews.toLocaleString()} / day
                       </td>
-                      <td className="px-4 py-3.5 whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200/70 text-amber-800 text-[11px] font-bold">
-                          <Award className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                          <span>{item.summary.peakLabel}</span>
-                          <span className="text-amber-600 font-semibold tabular-nums">
-                            ({item.summary.peakViews.toLocaleString()})
-                          </span>
+                      <td className="px-4 py-3.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {item.summary.peakRows.length === 0 ? (
+                            <span className="text-slate-400">N/A</span>
+                          ) : (
+                            item.summary.peakRows.map(pr => (
+                              <div
+                                key={pr.date}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-50 border border-amber-200/70 text-amber-800 text-[11px] font-bold whitespace-nowrap"
+                              >
+                                <Award className="w-3 h-3 text-amber-600 shrink-0" />
+                                <span>{pr.dayName}, {pr.label}</span>
+                              </div>
+                            ))
+                          )}
+                          {item.summary.peakViews > 0 && (
+                            <span className="text-[11px] text-amber-600 font-semibold tabular-nums whitespace-nowrap">
+                              ({item.summary.peakViews.toLocaleString()}{item.summary.peakCount > 1 ? ' ea' : ''})
+                            </span>
+                          )}
                         </div>
                       </td>
                       <td className="px-4 py-3.5 text-right">
@@ -658,7 +696,7 @@ export const SuperAdminReports: React.FC = () => {
             </thead>
             <tbody className="divide-y divide-slate-100 text-xs">
               {activeRows.map(row => {
-                const isPeak = activeSummary.peakViews > 0 && row.date === activeSummary.peakDate;
+                const isPeak = activeSummary.peakViews > 0 && activeSummary.peakDates.includes(row.date);
                 return (
                   <tr
                     key={row.date}
@@ -701,8 +739,10 @@ export const SuperAdminReports: React.FC = () => {
                   <td className="px-4 py-3 text-right text-[#2563EB] tabular-nums">
                     {activeSummary.totalViews.toLocaleString()}
                   </td>
-                  <td className="px-4 py-3 text-right text-amber-700 text-[11px] whitespace-nowrap">
-                    Peak: {activeSummary.peakLabel}
+                  <td className="px-4 py-3 text-right text-amber-700 text-[11px]">
+                    {activeSummary.peakCount > 1
+                      ? `Peaks (${activeSummary.peakCount}): ${activeSummary.peakLabel}`
+                      : `Peak: ${activeSummary.peakLabel}`}
                   </td>
                 </tr>
               )}

@@ -181,7 +181,7 @@ export interface ConcernReport {
   title: string;
   description: string;
   reportedDate: string;
-  category: 'Billing' | 'Technical' | 'Integration' | 'Other';
+  category: 'Billing' | 'Technical' | 'Integration' | 'Other' | 'Contact Us';
   status: 'Open' | 'In Progress' | 'Resolved';
   priority: 'Low' | 'Medium' | 'High';
 }
