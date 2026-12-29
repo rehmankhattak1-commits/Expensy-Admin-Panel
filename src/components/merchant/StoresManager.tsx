@@ -4,6 +4,7 @@ import { Store as StoreType, SubscriptionPlanTier, PaymentRecord } from '../../t
 import { StatusBadge } from '../common/StatusBadge';
 import { Modal } from '../common/Modal';
 import { CategorySelect } from '../common/CategorySelect';
+import { StoreLocationField, getSafeMapUrl } from '../common/StoreLocationField';
 import { formatMoney } from '../../utils/geoCurrency';
 import {
   Store,
@@ -24,7 +25,8 @@ import {
   Calendar,
   AlertCircle,
   Clock,
-  Receipt
+  Receipt,
+  MapPin
 } from 'lucide-react';
 import { COUNTRIES } from '../../data/countries';
 
@@ -77,6 +79,7 @@ export const StoresManager: React.FC = () => {
   const [category, setCategory] = useState('Hypermarket & Grocery');
   const [country, setCountry] = useState(activeMerchant?.country || 'United Arab Emirates');
   const [description, setDescription] = useState('');
+  const [locationUrl, setLocationUrl] = useState('');
 
   // Subscription & Payment state (for new store requests)
   const today = new Date().toISOString().split('T')[0];
@@ -146,6 +149,7 @@ export const StoresManager: React.FC = () => {
     );
     setCountry(activeMerchant?.country || settings.currencyCountry || 'Qatar');
     setDescription('');
+    setLocationUrl(activeMerchant?.locationUrl || '');
     setSelectedPlanTier(activeMerchant?.subscriptionPlan || plans[0]?.name || 'Professional');
     setSubscriptionStart(start);
     setSubscriptionEnd(getOneYearLater(start));
@@ -167,6 +171,7 @@ export const StoresManager: React.FC = () => {
     setCategory(s.category);
     setCountry(s.country || activeMerchant?.country || 'United Arab Emirates');
     setDescription(s.description);
+    setLocationUrl(s.locationUrl || '');
     if (fileInputRef.current) fileInputRef.current.value = '';
     setIsModalOpen(true);
   };
@@ -247,7 +252,8 @@ export const StoresManager: React.FC = () => {
         logo: finalLogo,
         category: category.trim(),
         country,
-        description: description.trim()
+        description: description.trim(),
+        locationUrl: locationUrl.trim() || undefined
       });
     } else {
       addStore({
@@ -257,6 +263,7 @@ export const StoresManager: React.FC = () => {
         category: category.trim(),
         country,
         description: description.trim(),
+        locationUrl: locationUrl.trim() || undefined,
         status: 'pending_approval',
         approvalStatus: 'pending',
         subscriptionPlan: selectedPlanObj?.name || selectedPlanTier,
@@ -341,6 +348,18 @@ export const StoresManager: React.FC = () => {
                   </div>
 
                   <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed font-medium">{s.description || 'No description added for this store entity.'}</p>
+
+                  {getSafeMapUrl(s.locationUrl) && (
+                    <a
+                      href={getSafeMapUrl(s.locationUrl)!}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#1E62EC] border border-blue-200 text-[11px] font-bold transition-colors w-fit"
+                    >
+                      <MapPin className="w-3 h-3" />
+                      Open Store Location
+                    </a>
+                  )}
 
                   {s.subscriptionPlan && (
                     <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
@@ -564,6 +583,14 @@ export const StoresManager: React.FC = () => {
                   </p>
                 </div>
               </div>
+            </div>
+
+            <div>
+              <StoreLocationField
+                id="input-store-location"
+                value={locationUrl}
+                onChange={setLocationUrl}
+              />
             </div>
 
             <div>

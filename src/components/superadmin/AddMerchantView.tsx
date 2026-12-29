@@ -31,6 +31,7 @@ import {
 import { CURRENCIES } from '../../data/currencies';
 import { COUNTRIES } from '../../data/countries';
 import { CurrencySelect } from '../common/CurrencySelect';
+import { StoreLocationField } from '../common/StoreLocationField';
 import { detectLocalCurrencySync, findCurrencyByCode, findCurrencyByCountry, formatMoney } from '../../utils/geoCurrency';
 
 export const AddMerchantView: React.FC = () => {
@@ -73,6 +74,7 @@ export const AddMerchantView: React.FC = () => {
   const [hasManualCurrency, setHasManualCurrency] = useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [locationUrl, setLocationUrl] = useState('');
 
   // Keep currency & country synced with auto-detected country currency until manually changed
   useEffect(() => {
@@ -244,7 +246,8 @@ export const AddMerchantView: React.FC = () => {
       paymentStatus: Number(dueAmount) > 0 ? 'Due' : 'Paid',
       paymentMethod,
       username,
-      password
+      password,
+      locationUrl: locationUrl.trim() || undefined
     });
 
     addToast('success', `Successfully registered merchant: ${businessName}`);
@@ -467,6 +470,15 @@ export const AddMerchantView: React.FC = () => {
                   className="w-full pl-4 pr-4 py-3 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#1E62EC] focus:border-transparent focus:outline-none font-medium text-slate-800"
                 />
               </div>
+            </div>
+
+            {/* Store Location (Google Maps Link / GPS) */}
+            <div className="col-span-1 md:col-span-2">
+              <StoreLocationField
+                id="input-merchant-location"
+                value={locationUrl}
+                onChange={setLocationUrl}
+              />
             </div>
 
             {/* Store Access Credentials */}

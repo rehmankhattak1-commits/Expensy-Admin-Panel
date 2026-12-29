@@ -88,16 +88,56 @@ async function loadAdminState(): Promise<any | null> {
   }
 }
 
+async function syncAdminTables(state: any) {
+  const rows = (items: any[], mapping: Record<string, string>) =>
+    (items || [])
+      .filter((it: any) => it && it.id)
+      .map((it: any) => {
+        const row: any = { id: it.id };
+        for (const [src, dst] of Object.entries(mapping)) {
+          const v = it[src];
+          row[dst] = v === '' || v === undefined ? null : v;
+        }
+        return row;
+      });
+  const jobs: Array<[string, any[]]> = [
+    ['subscription_plans', rows(state.plans, { name: 'name', pricePerMonth: 'price_per_month', maxStores: 'max_stores', maxBranches: 'max_branches', maxFlyers: 'max_flyers', features: 'features' })],
+    ['admin_merchants', rows(state.merchants, { businessName: 'business_name', ownerName: 'owner_name', email: 'email', phone: 'phone', secondaryPhone: 'secondary_phone', licenseNumber: 'license_number', licenseDocument: 'license_document', currency: 'currency', country: 'country', logo: 'logo', status: 'status', subscriptionPlan: 'subscription_plan', subscriptionStart: 'subscription_start', subscriptionEnd: 'subscription_end', paidAmount: 'paid_amount', dueAmount: 'due_amount', paymentStatus: 'payment_status', paymentMethod: 'payment_method', username: 'username' })],
+    ['admin_stores', rows(state.stores, { merchantId: 'merchant_id', name: 'name', logo: 'logo', category: 'category', description: 'description', status: 'status', approvalStatus: 'approval_status', rejectionReason: 'rejection_reason', requestedAt: 'requested_at', country: 'country', subscriptionPlan: 'subscription_plan', planPrice: 'plan_price', subscriptionStart: 'subscription_start', subscriptionEnd: 'subscription_end', paymentMethod: 'payment_method', paymentReference: 'payment_reference', paymentReceipt: 'payment_receipt', paymentReceiptName: 'payment_receipt_name', paymentNotes: 'payment_notes' })],
+    ['admin_branches', rows(state.branches, { storeId: 'store_id', merchantId: 'merchant_id', name: 'name', category: 'category', address: 'address', city: 'city', phone: 'phone', managerName: 'manager_name', operatingHours: 'operating_hours', status: 'status', approvalStatus: 'approval_status', rejectionReason: 'rejection_reason', requestedAt: 'requested_at' })],
+    ['admin_categories', rows(state.categories, { merchantId: 'merchant_id', name: 'name', icon: 'icon', description: 'description', color: 'color' })],
+    ['admin_flyers', rows(state.flyers, { merchantId: 'merchant_id', storeId: 'store_id', branchIds: 'branch_ids', title: 'title', image: 'image', images: 'images', categoryId: 'category_id', offerDetails: 'offer_details', discountPercentage: 'discount_percentage', couponCode: 'coupon_code', startDate: 'start_date', expiryDate: 'expiry_date', status: 'status', viewsCount: 'views_count', sharesCount: 'shares_count' })],
+    ['admin_offer_banners', rows(state.offerBanners, { merchantId: 'merchant_id', storeId: 'store_id', title: 'title', subtitle: 'subtitle', imageUrl: 'image_url', targetFlyerId: 'target_flyer_id', priority: 'priority', status: 'status', startDate: 'start_date', expiryDate: 'expiry_date' })],
+    ['admin_coupons', rows(state.coupons, { merchantId: 'merchant_id', code: 'code', title: 'title', discountType: 'discount_type', discountValue: 'discount_value', minPurchaseAmount: 'min_purchase_amount', maxDiscountAmount: 'max_discount_amount', validFrom: 'valid_from', validUntil: 'valid_until', usageLimit: 'usage_limit', timesUsed: 'times_used', branchIds: 'branch_ids', status: 'status' })],
+    ['merchant_payments', rows(state.payments, { merchantId: 'merchant_id', merchantName: 'merchant_name', branchId: 'branch_id', branchName: 'branch_name', amount: 'amount', paymentDate: 'payment_date', paymentMethod: 'payment_method', invoiceNumber: 'invoice_number', status: 'status', notes: 'notes' })],
+    ['admin_notifications', rows(state.notifications, { title: 'title', message: 'message', timestamp: 'timestamp', type: 'type', read: 'is_read', roleTarget: 'role_target', merchantId: 'merchant_id' })],
+    ['concern_reports', rows(state.concernReports, { merchantId: 'merchant_id', merchantName: 'merchant_name', branchId: 'branch_id', branchName: 'branch_name', title: 'title', description: 'description', reportedDate: 'reported_date', category: 'category', status: 'status', priority: 'priority' })],
+  ];
+  for (const [table, data] of jobs) {
+    if (!data.length) continue;
+    try {
+      await fetch(`${SUPABASE_URL}/rest/v1/${table}?on_conflict=id`, {
+        method: 'POST',
+        headers: { ...headers, Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify(data),
+      });
+    } catch {}
+  }
+}
+
 let saveTimer: any = null;
 function saveAdminState(state: any) {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
     try {
-      await fetch(`${SUPABASE_URL}/rest/v1/app_settings`, {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/app_settings`, {
         method: 'POST',
         headers: { ...headers, Prefer: 'resolution=merge-duplicates' },
         body: JSON.stringify([{ key: 'admin_panel_state', value: state }]),
       });
+      if (res.ok) {
+        await syncAdminTables(state);
+      }
     } catch {}
   }, 800);
 }

@@ -4,6 +4,7 @@ import { Merchant, Branch, SubscriptionPlanTier, PaymentStatus, PaymentRecord } 
 import { StatusBadge } from '../common/StatusBadge';
 import { Modal } from '../common/Modal';
 import { CurrencySelect } from '../common/CurrencySelect';
+import { StoreLocationField, getSafeMapUrl } from '../common/StoreLocationField';
 import { formatMoney } from '../../utils/geoCurrency';
 import {
   Users,
@@ -81,7 +82,8 @@ export const MerchantsList: React.FC = () => {
     paymentStatus: 'Paid' as PaymentStatus,
     paymentMethod: 'Cash' as PaymentRecord['paymentMethod'],
     username: '',
-    password: ''
+    password: '',
+    locationUrl: ''
   });
   const editLogoInputRef = useRef<HTMLInputElement>(null);
   const editLicenseInputRef = useRef<HTMLInputElement>(null);
@@ -165,7 +167,8 @@ export const MerchantsList: React.FC = () => {
       paymentStatus: m.paymentStatus,
       paymentMethod: m.paymentMethod || 'Cash',
       username: m.username || m.email.split('@')[0],
-      password: m.password || 'merchant123'
+      password: m.password || 'merchant123',
+      locationUrl: m.locationUrl || ''
     });
     if (editLogoInputRef.current) editLogoInputRef.current.value = '';
     if (editLicenseInputRef.current) editLicenseInputRef.current.value = '';
@@ -241,7 +244,8 @@ export const MerchantsList: React.FC = () => {
       paymentStatus: editForm.paymentStatus,
       paymentMethod: editForm.paymentMethod,
       username: editForm.username.trim() || undefined,
-      password: editForm.password || undefined
+      password: editForm.password || undefined,
+      locationUrl: editForm.locationUrl.trim() || undefined
     });
 
     setEditingMerchant(null);
@@ -685,6 +689,17 @@ export const MerchantsList: React.FC = () => {
                               Note: {s.paymentNotes}
                             </span>
                           )}
+                          {getSafeMapUrl(s.locationUrl) && (
+                            <a
+                              href={getSafeMapUrl(s.locationUrl)!}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 mt-1 text-[10px] font-bold text-[#1E62EC] hover:underline"
+                            >
+                              <MapPin className="w-3 h-3" />
+                              View Store Location
+                            </a>
+                          )}
                         </div>
 
                         <div>
@@ -997,6 +1012,17 @@ export const MerchantsList: React.FC = () => {
                   {selectedMerchant.secondaryPhone && (
                     <span className="flex items-center gap-1"><Phone className="w-3 h-3 text-slate-400" /> Secondary: {selectedMerchant.secondaryPhone}</span>
                   )}
+                  {getSafeMapUrl(selectedMerchant.locationUrl) && (
+                    <a
+                      href={getSafeMapUrl(selectedMerchant.locationUrl)!}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 text-[#1E62EC] border border-blue-200 font-bold hover:bg-blue-100 transition-colors"
+                    >
+                      <MapPin className="w-3 h-3" />
+                      Store Location
+                    </a>
+                  )}
                 </div>
               </div>
             </div>
@@ -1242,6 +1268,13 @@ export const MerchantsList: React.FC = () => {
                   id="select-edit-merchant-currency"
                   value={editForm.currency}
                   onChange={code => setEditForm(prev => ({ ...prev, currency: code }))}
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <StoreLocationField
+                  id="input-edit-merchant-location"
+                  value={editForm.locationUrl}
+                  onChange={val => setEditForm(prev => ({ ...prev, locationUrl: val }))}
                 />
               </div>
               <div className="sm:col-span-2">

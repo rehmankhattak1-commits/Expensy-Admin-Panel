@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { User, Save, Upload, Camera, Link as LinkIcon, Eye, EyeOff, Lock } from 'lucide-react';
+import { StoreLocationField } from '../common/StoreLocationField';
 
 export const MerchantProfile: React.FC = () => {
   const { activeMerchant, updateMerchant, addToast } = useApp();
@@ -12,6 +13,7 @@ export const MerchantProfile: React.FC = () => {
   const [phone, setPhone] = useState(activeMerchant?.phone || '');
   const [logo, setLogo] = useState(activeMerchant?.logo || '');
   const [password, setPassword] = useState(activeMerchant?.password || 'merchant123');
+  const [locationUrl, setLocationUrl] = useState(activeMerchant?.locationUrl || '');
   const [showPassword, setShowPassword] = useState(false);
   const [showUrlInput, setShowUrlInput] = useState(false);
 
@@ -23,6 +25,7 @@ export const MerchantProfile: React.FC = () => {
     setPhone(activeMerchant.phone);
     setLogo(activeMerchant.logo);
     setPassword(activeMerchant.password || 'merchant123');
+    setLocationUrl(activeMerchant.locationUrl || '');
   }, [activeMerchant?.id]);
 
   if (!activeMerchant) return null;
@@ -58,7 +61,8 @@ export const MerchantProfile: React.FC = () => {
       email,
       phone,
       logo,
-      password: nextPassword
+      password: nextPassword,
+      locationUrl: locationUrl.trim() || undefined
     });
     addToast('success', 'Merchant profile updated successfully.');
   };
@@ -204,6 +208,14 @@ export const MerchantProfile: React.FC = () => {
                 }
               }}
               className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#4285F4]"
+            />
+          </div>
+
+          <div className="md:col-span-2">
+            <StoreLocationField
+              id="input-profile-location"
+              value={locationUrl}
+              onChange={setLocationUrl}
             />
           </div>
 

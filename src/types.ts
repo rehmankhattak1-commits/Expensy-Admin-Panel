@@ -44,6 +44,7 @@ export interface Merchant {
   createdAt: string;
   username?: string;
   password?: string;
+  locationUrl?: string;
 }
 
 export interface Store {
@@ -68,6 +69,7 @@ export interface Store {
   paymentReceipt?: string;
   paymentReceiptName?: string;
   paymentNotes?: string;
+  locationUrl?: string;
 }
 
 export interface Branch {
