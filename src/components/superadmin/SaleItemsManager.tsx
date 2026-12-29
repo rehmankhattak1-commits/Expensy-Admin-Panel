@@ -12,7 +12,8 @@ import {
   Power,
   Search,
   Clock,
-  Image as ImageIcon
+  Image as ImageIcon,
+  Pencil
 } from 'lucide-react';
 
 interface SaleItemsManagerProps {
@@ -52,6 +53,7 @@ export const SaleItemsManager: React.FC<SaleItemsManagerProps> = ({ mode }) => {
     merchants,
     saleItems,
     addSaleItem,
+    updateSaleItem,
     deleteSaleItem,
     updateSaleItemStatus,
     addToast
@@ -97,11 +99,22 @@ export const SaleItemsManager: React.FC<SaleItemsManagerProps> = ({ mode }) => {
   const [imageFileSize, setImageFileSize] = useState('');
   const [isDraggingImage, setIsDraggingImage] = useState(false);
 
-  // Search & delete modal state
+  // Search, edit & delete modal state
   const [search, setSearch] = useState('');
   const [itemToDelete, setItemToDelete] = useState<SaleItem | null>(null);
+  const [editingItem, setEditingItem] = useState<SaleItem | null>(null);
+  const [editStoreId, setEditStoreId] = useState('');
+  const [editName, setEditName] = useState('');
+  const [editOldPrice, setEditOldPrice] = useState('');
+  const [editNewPrice, setEditNewPrice] = useState('');
+  const [editKind, setEditKind] = useState<'flash' | 'clearance'>('flash');
+  const [editEndsAt, setEditEndsAt] = useState('');
+  const [editImageUrl, setEditImageUrl] = useState('');
+  const [editImageFileName, setEditImageFileName] = useState('');
+  const [editImageFileSize, setEditImageFileSize] = useState('');
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const editFileInputRef = useRef<HTMLInputElement>(null);
 
   // Keep storeId synced to available stores
   useEffect(() => {
@@ -286,7 +299,9 @@ export const SaleItemsManager: React.FC<SaleItemsManagerProps> = ({ mode }) => {
             Sale Items
           </h1>
           <p className="text-xs text-slate-500 font-medium mt-1">
-            Flash Sale and Clearance products for the app Sale tab. Expired items auto-delete with their image when the sale ends.
+            {isSuperAdmin
+              ? 'Review, deactivate, or delete Flash Sale and Clearance products uploaded by merchants. Expired items auto-delete with their image when the sale ends.'
+              : 'Flash Sale and Clearance products for the app Sale tab. Expired items auto-delete with their image when the sale ends.'}
           </p>
         </div>
 
@@ -295,7 +310,8 @@ export const SaleItemsManager: React.FC<SaleItemsManagerProps> = ({ mode }) => {
         </span>
       </div>
 
-      {/* Add Sale Item Form */}
+      {/* Add Sale Item Form (Merchant Side Only) */}
+      {!isSuperAdmin && (
       <form
         onSubmit={handleSubmit}
         className="bg-white rounded-3xl border border-slate-200/90 shadow-xs p-5 sm:p-6 space-y-5"
@@ -533,6 +549,7 @@ export const SaleItemsManager: React.FC<SaleItemsManagerProps> = ({ mode }) => {
           Add Sale Item — Live in App
         </button>
       </form>
+      )}
 
       {/* Search & List Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -570,7 +587,9 @@ export const SaleItemsManager: React.FC<SaleItemsManagerProps> = ({ mode }) => {
             <p className="text-sm font-black text-slate-800">
               {search.trim()
                 ? 'No sale items matched your search.'
-                : 'No sale items yet. Add the first one above.'}
+                : isSuperAdmin
+                  ? 'No sale items have been added by merchants yet.'
+                  : 'No sale items yet. Add the first one above.'}
             </p>
           </div>
         ) : (
@@ -680,7 +699,31 @@ export const SaleItemsManager: React.FC<SaleItemsManagerProps> = ({ mode }) => {
 
                 {/* Actions */}
                 <div className="p-4 pt-0">
-                  <div className="pt-3 border-t border-slate-100 flex items-center gap-2">
+                  <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2">
+                    {!isSuperAdmin && (
+                      <button
+                        type="button"
+                        id={`btn-edit-sale-item-${item.id}`}
+                        onClick={() => {
+                          setEditingItem(item);
+                          setEditStoreId(item.storeId);
+                          setEditName(item.name);
+                          setEditOldPrice(item.oldPrice > 0 ? String(item.oldPrice) : '');
+                          setEditNewPrice(String(item.newPrice));
+                          setEditKind(item.kind);
+                          setEditEndsAt(item.endsAt || '');
+                          setEditImageUrl(item.imageUrl || '');
+                          setEditImageFileName(item.imageUrl ? 'Current Product Image' : '');
+                          setEditImageFileSize('');
+                          if (editFileInputRef.current) editFileInputRef.current.value = '';
+                        }}
+                        className="flex-1 py-2.5 px-3 bg-blue-50 hover:bg-blue-100 text-[#0D4F8B] rounded-xl text-xs font-bold transition-all border border-blue-200 flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        <span>Edit</span>
+                      </button>
+                    )}
+
                     {isSuperAdmin && (
                       <button
                         type="button"
@@ -701,9 +744,7 @@ export const SaleItemsManager: React.FC<SaleItemsManagerProps> = ({ mode }) => {
                       type="button"
                       id={`btn-delete-sale-item-${item.id}`}
                       onClick={() => setItemToDelete(item)}
-                      className={`${
-                        isSuperAdmin ? 'px-3.5' : 'w-full'
-                      } py-2.5 bg-red-50 hover:bg-red-100 text-red-600 rounded-xl text-xs font-bold transition-all border border-red-200 flex items-center justify-center gap-1.5 cursor-pointer`}
+                      className="flex-1 py-2.5 px-3 bg-red-50 hover:bg-red-100 text-red-600 rounded-xl text-xs font-bold transition-all border border-red-200 flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>Delete</span>
@@ -715,6 +756,306 @@ export const SaleItemsManager: React.FC<SaleItemsManagerProps> = ({ mode }) => {
           })
         )}
       </div>
+
+      {/* Edit Sale Item Modal (Merchant Side Only) */}
+      {!isSuperAdmin && editingItem && (() => {
+        const parsedEditOld = editOldPrice.trim() !== '' ? Number(editOldPrice) : 0;
+        const parsedEditNew = editNewPrice.trim() !== '' ? Number(editNewPrice) : 0;
+        const editLiveDiscount =
+          parsedEditOld > 0 && parsedEditNew > 0 && parsedEditNew < parsedEditOld
+            ? Math.round(((parsedEditOld - parsedEditNew) / parsedEditOld) * 100)
+            : 0;
+
+        const handleEditImageUpload = (file: File) => {
+          const validTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
+          if (!validTypes.includes(file.type)) {
+            addToast('error', 'Please select a PNG, JPG, or WebP image from your gallery.');
+            return;
+          }
+          if (file.size > 5 * 1024 * 1024) {
+            addToast('error', 'Product image must be 5 MB or smaller.');
+            return;
+          }
+          const sizeInMB = (file.size / (1024 * 1024)).toFixed(2);
+          const formattedSize =
+            file.size > 1024 * 1024 ? `${sizeInMB} MB` : `${Math.round(file.size / 1024)} KB`;
+          const reader = new FileReader();
+          reader.onload = () => {
+            if (typeof reader.result === 'string') {
+              setEditImageUrl(reader.result);
+              setEditImageFileName(file.name);
+              setEditImageFileSize(formattedSize);
+            }
+          };
+          reader.onerror = () => addToast('error', 'Failed to read image file.');
+          reader.readAsDataURL(file);
+        };
+
+        const handleSaveEdit = (e: React.FormEvent) => {
+          e.preventDefault();
+          const targetStoreId = editStoreId || availableStores[0]?.id || '';
+          if (!targetStoreId) {
+            addToast('warning', 'Please select a store.');
+            return;
+          }
+          if (!isSuperAdmin && !availableStoreIds.has(targetStoreId)) {
+            addToast('error', 'You can only edit sale items for your own store.');
+            return;
+          }
+          if (!editName.trim()) {
+            addToast('warning', 'Please enter a product name.');
+            return;
+          }
+          if (editNewPrice.trim() === '' || Number.isNaN(parsedEditNew) || parsedEditNew <= 0) {
+            addToast('warning', 'Please enter a valid sale price.');
+            return;
+          }
+          if (editOldPrice.trim() !== '') {
+            if (Number.isNaN(parsedEditOld) || parsedEditOld < 0) {
+              addToast('warning', 'Please enter a valid old price.');
+              return;
+            }
+            if (parsedEditOld > 0 && parsedEditNew >= parsedEditOld) {
+              addToast('warning', 'Sale price must be less than the old price.');
+              return;
+            }
+          }
+          if (editEndsAt) {
+            const endsMs = new Date(editEndsAt).getTime();
+            if (!Number.isNaN(endsMs) && endsMs <= Date.now()) {
+              addToast('warning', 'Sale end date and time must be in the future.');
+              return;
+            }
+          }
+
+          const selectedStore = storeById.get(targetStoreId);
+          const resolvedMerchantId = isSuperAdmin
+            ? selectedStore?.merchantId || editingItem.merchantId
+            : activeMerchant?.id || editingItem.merchantId;
+
+          updateSaleItem(editingItem.id, {
+            storeId: targetStoreId,
+            merchantId: resolvedMerchantId,
+            name: editName.trim(),
+            oldPrice: parsedEditOld > 0 ? parsedEditOld : 0,
+            newPrice: parsedEditNew,
+            kind: editKind,
+            endsAt: editEndsAt,
+            imageUrl: editImageUrl
+          });
+          setEditingItem(null);
+        };
+
+        return (
+          <Modal
+            isOpen={!!editingItem}
+            onClose={() => setEditingItem(null)}
+            title="Edit Sale Item"
+            subtitle={`Update details for "${editingItem.name}"`}
+            maxWidth="md"
+          >
+            <form onSubmit={handleSaveEdit} className="space-y-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                {/* Store */}
+                <div className="sm:col-span-2">
+                  <label className="block font-bold text-slate-800 mb-1">
+                    Store <span className="text-red-500">*</span>
+                  </label>
+                  {!isSuperAdmin && availableStores.length === 1 ? (
+                    <div className="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-bold text-slate-800 flex items-center gap-2">
+                      <StoreIcon className="w-4 h-4 text-[#0D4F8B] shrink-0" />
+                      <span className="truncate">{availableStores[0].name}</span>
+                    </div>
+                  ) : (
+                    <select
+                      id="select-edit-sale-item-store"
+                      required
+                      value={editStoreId}
+                      onChange={e => setEditStoreId(e.target.value)}
+                      className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0D4F8B]/30 focus:border-[#0D4F8B] bg-white"
+                    >
+                      {availableStores.map(s => {
+                        const owner = merchantById.get(s.merchantId);
+                        return (
+                          <option key={s.id} value={s.id}>
+                            {s.name}
+                            {isSuperAdmin && owner ? ` (${owner.businessName})` : ''}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  )}
+                </div>
+
+                {/* Product Name */}
+                <div className="sm:col-span-2">
+                  <label htmlFor="input-edit-sale-item-name" className="block font-bold text-slate-800 mb-1">
+                    Product Name <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    id="input-edit-sale-item-name"
+                    type="text"
+                    required
+                    value={editName}
+                    onChange={e => setEditName(e.target.value)}
+                    className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0D4F8B]/30 focus:border-[#0D4F8B]"
+                  />
+                </div>
+
+                {/* Old Price */}
+                <div>
+                  <label htmlFor="input-edit-sale-item-old-price" className="block font-bold text-slate-800 mb-1">
+                    Old Price (QAR)
+                  </label>
+                  <input
+                    id="input-edit-sale-item-old-price"
+                    type="number"
+                    min="0"
+                    step="any"
+                    inputMode="decimal"
+                    value={editOldPrice}
+                    onChange={e => setEditOldPrice(e.target.value)}
+                    className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0D4F8B]/30 focus:border-[#0D4F8B]"
+                  />
+                </div>
+
+                {/* Sale Price */}
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label htmlFor="input-edit-sale-item-new-price" className="font-bold text-slate-800">
+                      Sale Price (QAR) <span className="text-red-500">*</span>
+                    </label>
+                    {editLiveDiscount > 0 && (
+                      <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] font-black">
+                        -{editLiveDiscount}%
+                      </span>
+                    )}
+                  </div>
+                  <input
+                    id="input-edit-sale-item-new-price"
+                    type="number"
+                    min="0.01"
+                    step="any"
+                    required
+                    inputMode="decimal"
+                    value={editNewPrice}
+                    onChange={e => setEditNewPrice(e.target.value)}
+                    className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-500"
+                  />
+                </div>
+
+                {/* Sale Type */}
+                <div>
+                  <label htmlFor="select-edit-sale-item-kind" className="block font-bold text-slate-800 mb-1">
+                    Sale Type
+                  </label>
+                  <select
+                    id="select-edit-sale-item-kind"
+                    value={editKind}
+                    onChange={e => setEditKind(e.target.value as 'flash' | 'clearance')}
+                    className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0D4F8B]/30 focus:border-[#0D4F8B] bg-white"
+                  >
+                    <option value="flash">Flash Sale</option>
+                    <option value="clearance">Clearance</option>
+                  </select>
+                </div>
+
+                {/* Sale Ends At */}
+                <div>
+                  <label htmlFor="input-edit-sale-item-ends-at" className="block font-bold text-slate-800 mb-1">
+                    Sale Ends At
+                  </label>
+                  <input
+                    id="input-edit-sale-item-ends-at"
+                    type="datetime-local"
+                    value={editEndsAt}
+                    onChange={e => setEditEndsAt(e.target.value)}
+                    className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0D4F8B]/30 focus:border-[#0D4F8B] bg-white"
+                  />
+                </div>
+              </div>
+
+              {/* Product Image */}
+              <div>
+                <label className="block font-bold text-slate-800 mb-1.5">Product Image</label>
+                <input
+                  ref={editFileInputRef}
+                  id="input-edit-sale-item-file"
+                  type="file"
+                  accept="image/png,image/jpeg,image/jpg,image/webp"
+                  onChange={e => {
+                    const file = e.target.files?.[0];
+                    if (file) handleEditImageUpload(file);
+                  }}
+                  className="hidden"
+                />
+                {!editImageUrl ? (
+                  <button
+                    type="button"
+                    onClick={() => editFileInputRef.current?.click()}
+                    className="w-full border-2 border-dashed border-slate-300 hover:border-[#0D4F8B] bg-slate-50 rounded-2xl p-4 text-center flex flex-col items-center justify-center gap-1 cursor-pointer transition-colors"
+                  >
+                    <UploadCloud className="w-7 h-7 text-[#0D4F8B]" />
+                    <span className="font-bold text-slate-700">Tap to upload image (PNG, JPG, WebP)</span>
+                  </button>
+                ) : (
+                  <div className="p-2.5 bg-slate-50 rounded-2xl border border-slate-200 flex items-center gap-3">
+                    <div className="w-16 h-16 rounded-xl overflow-hidden bg-white border border-slate-200 shrink-0">
+                      <img src={editImageUrl} alt="Preview" className="w-full h-full object-cover" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-bold text-slate-800 truncate">{editImageFileName || 'Product Image'}</p>
+                      {editImageFileSize && (
+                        <p className="text-[10px] text-slate-500 font-medium">{editImageFileSize}</p>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => editFileInputRef.current?.click()}
+                        className="px-2.5 py-1.5 bg-[#0D4F8B] hover:bg-[#0A3E6E] text-white text-[11px] font-bold rounded-lg cursor-pointer"
+                      >
+                        Change
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditImageUrl('');
+                          setEditImageFileName('');
+                          setEditImageFileSize('');
+                          if (editFileInputRef.current) editFileInputRef.current.value = '';
+                        }}
+                        className="px-2.5 py-1.5 bg-white border border-slate-200 hover:bg-red-50 hover:text-red-600 text-slate-600 text-[11px] font-bold rounded-lg cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  id="btn-cancel-edit-sale-item"
+                  onClick={() => setEditingItem(null)}
+                  className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl cursor-pointer transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  id="btn-save-edit-sale-item"
+                  className="px-5 py-2.5 bg-[#0D4F8B] hover:bg-[#0A3E6E] text-white font-bold rounded-xl shadow-sm cursor-pointer transition-colors flex items-center gap-1.5"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  Save Changes
+                </button>
+              </div>
+            </form>
+          </Modal>
+        );
+      })()}
 
       {/* Delete Confirmation Modal */}
       {itemToDelete && (

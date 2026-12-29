@@ -17,7 +17,6 @@ import {
   Shield, 
   Eye, 
   EyeOff, 
-  ChevronRight,
   TrendingUp,
   Tag,
   Users,
@@ -182,10 +181,6 @@ export const LoginPage: React.FC = () => {
       }
       login('merchant', merchantEmail, selectedMerchantId);
     }
-  };
-
-  const handleQuickAdminLogin = () => {
-    login('super_admin', 'admin@xamate.com');
   };
 
   const handleQuickMerchantLogin = (mId: string, email: string) => {
@@ -493,34 +488,16 @@ export const LoginPage: React.FC = () => {
             </form>
           </div>
 
-          {/* Quick Demo Access Component */}
-          <div className="pt-4 border-t border-slate-100 space-y-2.5">
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1 whitespace-nowrap">
-                <Sparkles className="w-3 h-3 text-amber-500" /> One-Click Quick Login
-              </span>
-              <span className="text-[10px] text-slate-400 font-medium whitespace-nowrap">Tap card to enter</span>
-            </div>
+          {/* Quick Demo Access Component (Merchant Tab Only) */}
+          {activeTab === 'merchant' && (
+            <div className="pt-4 border-t border-slate-100 space-y-2.5">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1 whitespace-nowrap">
+                  <Sparkles className="w-3 h-3 text-amber-500" /> One-Click Quick Login
+                </span>
+                <span className="text-[10px] text-slate-400 font-medium whitespace-nowrap">Tap card to enter</span>
+              </div>
 
-            {activeTab === 'super_admin' ? (
-              <button
-                id="btn-quick-login-admin"
-                type="button"
-                onClick={handleQuickAdminLogin}
-                className="w-full p-3.5 bg-blue-50/80 hover:bg-blue-100/80 border border-blue-200 text-[#4285F4] rounded-2xl text-xs font-bold transition-all flex items-center justify-between gap-3 group cursor-pointer"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-xl bg-[#4285F4] text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
-                    AT
-                  </div>
-                  <div className="text-left min-w-0">
-                    <p className="text-xs font-bold text-slate-900 group-hover:text-[#4285F4] transition-colors truncate">Alex Thorne</p>
-                    <p className="text-[11px] text-slate-500 truncate">Super Admin (admin@xamate.com)</p>
-                  </div>
-                </div>
-                <ChevronRight className="w-4 h-4 text-[#4285F4] group-hover:translate-x-0.5 transition-transform shrink-0" />
-              </button>
-            ) : (
               <div className="grid grid-cols-1 gap-2">
                 {merchants.slice(0, 3).map(m => (
                   <button
@@ -545,8 +522,8 @@ export const LoginPage: React.FC = () => {
                   </button>
                 ))}
               </div>
-            )}
-          </div>
+            </div>
+          )}
 
           {/* Footer Info */}
           <div className="pt-3 flex items-center justify-between gap-2 text-[10px] sm:text-[11px] text-slate-400 border-t border-slate-100">

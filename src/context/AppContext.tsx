@@ -179,6 +179,7 @@ interface AppContextType {
   deleteOfferBanner: (id: string) => void;
 
   addSaleItem: (item: Omit<SaleItem, 'id'>) => void;
+  updateSaleItem: (id: string, updates: Partial<Omit<SaleItem, 'id'>>) => void;
   deleteSaleItem: (id: string) => void;
   updateSaleItemStatus: (id: string, status: SaleItem['status']) => void;
   
@@ -957,6 +958,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     addToast('success', `Sale item "${saleItem.name}" added — live in app!`);
   };
 
+  const updateSaleItem = (id: string, updates: Partial<Omit<SaleItem, 'id'>>) => {
+    setSaleItems(prev =>
+      prev.map(item => (item.id === id ? { ...item, ...updates } : item))
+    );
+    addToast('success', 'Sale item updated successfully.');
+  };
+
   const deleteSaleItem = (id: string) => {
     setSaleItems(prev => prev.filter(item => item.id !== id));
     addToast('info', 'Sale item deleted.');
@@ -1091,6 +1099,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updateOfferBanner,
         deleteOfferBanner,
         addSaleItem,
+        updateSaleItem,
         deleteSaleItem,
         updateSaleItemStatus,
         addCoupon,
