@@ -23,7 +23,9 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Inbox,
-  Zap
+  Zap,
+  Compass,
+  CalendarCheck
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -39,7 +41,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   isCollapsed,
   onToggleCollapse
 }) => {
-  const { role, activeNav, setActiveNav, activeMerchant, logout, currentUser, setRole, concernReports } = useApp();
+  const { role, activeNav, setActiveNav, activeMerchant, activeTourOperator, logout, currentUser, setRole, concernReports, tourOperators, tourBookings } = useApp();
 
   const openContactCount = (concernReports || []).filter(
     (r: any) =>
@@ -48,6 +50,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
       r.status !== 'Closed'
   ).length;
 
+  const pendingTourOperatorsCount = (tourOperators || []).filter(op => op.approvalStatus === 'pending').length;
+  const pendingTourBookingsCount = (tourBookings || []).filter(b => {
+    if (b.status !== 'pending') return false;
+    if (role === 'super_admin') return true;
+    if (role === 'tour_operator' && activeTourOperator) {
+      return (
+        b.operatorId === activeTourOperator.id ||
+        (b.operatorName || '').trim().toLowerCase() === activeTourOperator.operatorName.trim().toLowerCase()
+      );
+    }
+    return false;
+  }).length;
+
   const superAdminNav = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'add-merchant', label: 'Add Merchant', icon: UserPlus },
@@ -55,6 +70,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'categories', label: 'Categories', icon: Tags },
     { id: 'app-banners', label: 'App Banner', icon: ImageIcon },
     { id: 'sale-items', label: 'Sale Items', icon: Zap },
+    { id: 'tour-packages', label: 'Tour Packages', icon: Compass },
+    { id: 'tour-bookings', label: 'Bookings', icon: CalendarCheck },
     { id: 'subscriptions', label: 'Subscriptions', icon: CreditCard },
     { id: 'payments', label: 'Payments & Dues', icon: Receipt },
     { id: 'contact-us', label: 'Contact Us Inbox', icon: Inbox },
@@ -75,7 +92,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
-  const currentNavItems = role === 'super_admin' ? superAdminNav : merchantNav;
+  const tourOperatorNav = [
+    { id: 'tour-packages', label: 'Tour Packages', icon: Compass },
+    { id: 'tour-bookings', label: 'Bookings', icon: CalendarCheck },
+  ];
+
+  const currentNavItems =
+    role === 'super_admin'
+      ? superAdminNav
+      : role === 'tour_operator'
+        ? tourOperatorNav
+        : merchantNav;
 
   return (
     <>
@@ -130,17 +157,33 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className={`px-3 pt-3 pb-1 ${isCollapsed ? 'lg:px-2' : ''}`}>
           <div
             className={`p-2.5 rounded-lg bg-black/15 border border-white/20 flex items-center gap-2.5 ${isCollapsed ? 'lg:justify-center lg:p-2' : ''}`}
-            title={role === 'super_admin' ? 'Super Admin Mode' : activeMerchant?.businessName || 'Store Panel'}
+            title={
+              role === 'super_admin'
+                ? 'Super Admin Mode'
+                : role === 'tour_operator'
+                  ? activeTourOperator?.operatorName || 'Tour Operator'
+                  : activeMerchant?.businessName || 'Store Panel'
+            }
           >
             <div className="p-1.5 rounded-md bg-white/20 text-white flex-shrink-0">
-              {role === 'super_admin' ? <ShieldAlert className="w-4 h-4 text-white" /> : <Store className="w-4 h-4 text-white" />}
+              {role === 'super_admin' ? (
+                <ShieldAlert className="w-4 h-4 text-white" />
+              ) : role === 'tour_operator' ? (
+                <Compass className="w-4 h-4 text-white" />
+              ) : (
+                <Store className="w-4 h-4 text-white" />
+              )}
             </div>
             <div className={`truncate min-w-0 ${isCollapsed ? 'lg:hidden' : ''}`}>
               <span className="text-[11px] font-medium text-blue-200/90 block leading-tight">
-                {role === 'super_admin' ? 'System Portal' : 'Merchant Store'}
+                {role === 'super_admin' ? 'System Portal' : role === 'tour_operator' ? 'Tour Operator' : 'Merchant Store'}
               </span>
               <span className="text-xs font-semibold text-white truncate block mt-0.5">
-                {role === 'super_admin' ? 'Super Admin' : activeMerchant?.businessName || 'Store Panel'}
+                {role === 'super_admin'
+                  ? 'Super Admin'
+                  : role === 'tour_operator'
+                    ? activeTourOperator?.operatorName || 'Tour Panel'
+                    : activeMerchant?.businessName || 'Store Panel'}
               </span>
             </div>
           </div>
@@ -167,7 +210,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* Navigation Section */}
         <nav className={`flex-1 py-3 px-3 space-y-1 overflow-y-auto ${isCollapsed ? 'lg:px-2' : ''}`}>
           <div className={`text-[11px] font-medium text-slate-400 px-3 py-1.5 ${isCollapsed ? 'lg:hidden' : ''}`}>
-            {role === 'super_admin' ? 'Menu' : 'Store Menu'}
+            {role === 'super_admin' ? 'Menu' : role === 'tour_operator' ? 'Tour Menu' : 'Store Menu'}
           </div>
           {currentNavItems.map(item => {
             const Icon = item.icon;
@@ -196,6 +239,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     {openContactCount}
                   </span>
                 )}
+                {item.id === 'tour-packages' && role === 'super_admin' && pendingTourOperatorsCount > 0 && (
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-slate-950 shrink-0 ${isCollapsed ? 'lg:hidden' : ''}`}>
+                    {pendingTourOperatorsCount}
+                  </span>
+                )}
+                {item.id === 'tour-bookings' && pendingTourBookingsCount > 0 && (
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-400 text-slate-950 shrink-0 ${isCollapsed ? 'lg:hidden' : ''}`}>
+                    {pendingTourBookingsCount}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -203,20 +256,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         {/* Quota / Status Card & Sign Out Footer */}
         <div className={`p-4 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-slate-800 mt-auto space-y-3 flex-shrink-0 ${isCollapsed ? 'lg:p-2' : ''}`}>
-          <div className={`bg-black/15 rounded-lg p-3 text-xs border border-slate-800 ${isCollapsed ? 'lg:hidden' : ''}`}>
-            <p className="text-slate-200 font-semibold mb-1">
-              {role === 'super_admin' ? 'System Capacity' : 'Subscription Quota'}
-            </p>
-            <div className="w-full bg-black/20 rounded-full h-1.5 mb-1.5 overflow-hidden">
-              <div
-                className="bg-emerald-300 h-1.5 rounded-full transition-all"
-                style={{ width: role === 'super_admin' ? '28%' : '85%' }}
-              ></div>
+          {role !== 'tour_operator' && (
+            <div className={`bg-black/15 rounded-lg p-3 text-xs border border-slate-800 ${isCollapsed ? 'lg:hidden' : ''}`}>
+              <p className="text-slate-200 font-semibold mb-1">
+                {role === 'super_admin' ? 'System Capacity' : 'Subscription Quota'}
+              </p>
+              <div className="w-full bg-black/20 rounded-full h-1.5 mb-1.5 overflow-hidden">
+                <div
+                  className="bg-emerald-300 h-1.5 rounded-full transition-all"
+                  style={{ width: role === 'super_admin' ? '28%' : '85%' }}
+                ></div>
+              </div>
+              <p className="text-[10px] opacity-90 text-right text-slate-300 font-mono">
+                {role === 'super_admin' ? '28% Server Load' : '85% Quota Used'}
+              </p>
             </div>
-            <p className="text-[10px] opacity-90 text-right text-slate-300 font-mono">
-              {role === 'super_admin' ? '28% Server Load' : '85% Quota Used'}
-            </p>
-          </div>
+          )}
 
           {/* Sidebar Sign Out Button */}
           <button

@@ -21,15 +21,32 @@ import {
   Tag,
   Users,
   Check,
-  KeyRound
+  KeyRound,
+  Compass,
+  Phone,
+  MapPin,
+  UserPlus,
+  User
 } from 'lucide-react';
 
 const ADMIN_PASSWORD_STORAGE_KEY = 'expensy_admin_password';
 
 export const LoginPage: React.FC = () => {
-  const { login, merchants, updateMerchant, addToast } = useApp();
+  const {
+    login,
+    merchants,
+    tourOperators,
+    settings,
+    addMerchant,
+    updateMerchant,
+    addTourOperator,
+    updateTourOperator,
+    addToast
+  } = useApp();
 
+  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
   const [activeTab, setActiveTab] = useState<UserRole>('super_admin');
+  const [signupType, setSignupType] = useState<'merchant' | 'tour_operator'>('merchant');
   
   // Super Admin Credentials
   const getStoredAdminPassword = () => {
@@ -49,12 +66,26 @@ export const LoginPage: React.FC = () => {
   const [rememberMe, setRememberMe] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
 
+  // Tour Operator Credentials
+  const [selectedOperatorId, setSelectedOperatorId] = useState(tourOperators[0]?.id || '');
+  const [operatorEmail, setOperatorEmail] = useState(tourOperators[0]?.email || '');
+  const [operatorPassword, setOperatorPassword] = useState('');
+
+  // Sign Up Form State
+  const [signupBusinessName, setSignupBusinessName] = useState('');
+  const [signupOwnerName, setSignupOwnerName] = useState('');
+  const [signupCity, setSignupCity] = useState('');
+  const [signupEmail, setSignupEmail] = useState('');
+  const [signupPhone, setSignupPhone] = useState('');
+  const [signupPassword, setSignupPassword] = useState('');
+
   // Forgot Password Modal State
   const [isForgotOpen, setIsForgotOpen] = useState(false);
   const [forgotStep, setForgotStep] = useState<'email' | 'reset' | 'done'>('email');
   const [resetIdentifier, setResetIdentifier] = useState('');
   const [resetRole, setResetRole] = useState<UserRole>('super_admin');
   const [resetMerchantId, setResetMerchantId] = useState<string | null>(null);
+  const [resetOperatorId, setResetOperatorId] = useState<string | null>(null);
   const [generatedCode, setGeneratedCode] = useState('');
   const [enteredCode, setEnteredCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -63,8 +94,15 @@ export const LoginPage: React.FC = () => {
 
   const handleOpenForgotPassword = () => {
     setResetRole(activeTab);
-    setResetIdentifier(activeTab === 'super_admin' ? adminEmail : merchantEmail);
+    setResetIdentifier(
+      activeTab === 'super_admin'
+        ? adminEmail
+        : activeTab === 'tour_operator'
+          ? operatorEmail
+          : merchantEmail
+    );
     setResetMerchantId(null);
+    setResetOperatorId(null);
     setGeneratedCode('');
     setEnteredCode('');
     setNewPassword('');
@@ -88,6 +126,17 @@ export const LoginPage: React.FC = () => {
         return;
       }
       setResetMerchantId(null);
+      setResetOperatorId(null);
+    } else if (resetRole === 'tour_operator') {
+      const matched = tourOperators.find(
+        op => op.email.toLowerCase() === cleaned || (op.username || '').toLowerCase() === cleaned
+      );
+      if (!matched) {
+        addToast('error', 'No Tour Operator account found with that email or username.');
+        return;
+      }
+      setResetOperatorId(matched.id);
+      setResetMerchantId(null);
     } else {
       const matched = merchants.find(
         m => m.email.toLowerCase() === cleaned || (m.username || '').toLowerCase() === cleaned
@@ -97,6 +146,7 @@ export const LoginPage: React.FC = () => {
         return;
       }
       setResetMerchantId(matched.id);
+      setResetOperatorId(null);
     }
 
     const code = String(Math.floor(100000 + Math.random() * 900000));
@@ -129,6 +179,11 @@ export const LoginPage: React.FC = () => {
       }
       setAdminPassword(newPassword);
       addToast('success', 'Super Admin password updated successfully.');
+    } else if (resetRole === 'tour_operator' && resetOperatorId) {
+      updateTourOperator(resetOperatorId, { password: newPassword });
+      setSelectedOperatorId(resetOperatorId);
+      setOperatorPassword(newPassword);
+      addToast('success', 'Tour Operator password updated successfully.');
     } else if (resetMerchantId) {
       updateMerchant(resetMerchantId, { password: newPassword });
       setSelectedMerchantId(resetMerchantId);
@@ -147,6 +202,14 @@ export const LoginPage: React.FC = () => {
     }
   };
 
+  const handleOperatorSelect = (opId: string) => {
+    setSelectedOperatorId(opId);
+    const op = tourOperators.find(item => item.id === opId);
+    if (op) {
+      setOperatorEmail(op.username || op.email);
+    }
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -161,6 +224,32 @@ export const LoginPage: React.FC = () => {
         return;
       }
       login('super_admin', adminEmail);
+    } else if (activeTab === 'tour_operator') {
+      const cleanedEmail = operatorEmail.trim().toLowerCase();
+      if (!cleanedEmail || !operatorPassword) {
+        addToast('error', 'Please enter your Tour Operator email/username and password.');
+        return;
+      }
+      const matched =
+        tourOperators.find(
+          op =>
+            op.email.toLowerCase() === cleanedEmail ||
+            (op.username || '').toLowerCase() === cleanedEmail
+        ) || tourOperators.find(op => op.id === selectedOperatorId);
+
+      if (!matched) {
+        addToast('error', 'No Tour Operator account found. Please sign up first.');
+        return;
+      }
+      const expectedPass = matched.password || '';
+      const isUserMatch =
+        cleanedEmail === matched.email.toLowerCase() ||
+        cleanedEmail === (matched.username || '').toLowerCase();
+      if (!isUserMatch || (expectedPass && operatorPassword !== expectedPass)) {
+        addToast('error', 'Invalid Tour Operator credentials. Please check your email and password.');
+        return;
+      }
+      login('tour_operator', matched.email, undefined, matched.id);
     } else {
       if (!merchantEmail || !merchantPassword) {
         addToast('error', 'Please enter merchant email/username and password.');
@@ -183,11 +272,78 @@ export const LoginPage: React.FC = () => {
     }
   };
 
+  const handleSignupSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const businessName = signupBusinessName.trim();
+    const ownerName = signupOwnerName.trim();
+    const email = signupEmail.trim().toLowerCase();
+    const phone = signupPhone.trim();
+    const city = signupCity.trim();
+    const password = signupPassword;
+
+    if (!businessName || !ownerName || !email || !phone || !password) {
+      addToast('error', 'Please fill in all required signup fields.');
+      return;
+    }
+    if (password.length < 6) {
+      addToast('error', 'Password must be at least 6 characters long.');
+      return;
+    }
+
+    if (signupType === 'merchant') {
+      const exists = merchants.some(m => m.email.toLowerCase() === email);
+      if (exists) {
+        addToast('error', 'A Merchant account with this email already exists.');
+        return;
+      }
+      const today = new Date().toISOString().split('T')[0];
+      const nextMonth = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+      const created = addMerchant({
+        businessName,
+        ownerName,
+        email,
+        phone,
+        currency: settings.currencyCode || 'USD',
+        country: settings.currencyCountry || undefined,
+        logo: `https://ui-avatars.com/api/?name=${encodeURIComponent(businessName)}&background=2563EB&color=fff&size=128`,
+        status: 'active',
+        subscriptionPlan: 'Starter',
+        subscriptionStart: today,
+        subscriptionEnd: nextMonth,
+        paidAmount: 0,
+        dueAmount: 0,
+        paymentStatus: 'Pending',
+        username: email.split('@')[0],
+        password,
+      });
+      login('merchant', created.email, created.id);
+    } else {
+      const exists = tourOperators.some(op => op.email.toLowerCase() === email);
+      if (exists) {
+        addToast('error', 'A Tour Operator account with this email already exists.');
+        return;
+      }
+      const created = addTourOperator({
+        operatorName: businessName,
+        contactName: ownerName,
+        email,
+        phone,
+        city: city || undefined,
+        username: email.split('@')[0],
+        password,
+        status: 'pending_approval',
+        approvalStatus: 'pending',
+      });
+      login('tour_operator', created.email, undefined, created.id);
+    }
+  };
+
   const handleQuickMerchantLogin = (mId: string, email: string) => {
     login('merchant', email, mId);
   };
 
   const selectedMerchant = merchants.find(m => m.id === selectedMerchantId) || merchants[0];
+  const selectedOperator = tourOperators.find(op => op.id === selectedOperatorId) || tourOperators[0];
 
   return (
     <div className="min-h-[100dvh] w-full bg-slate-950 flex items-center justify-center p-4 sm:p-6 md:p-10 relative overflow-y-auto select-none font-sans">
@@ -285,43 +441,255 @@ export const LoginPage: React.FC = () => {
           <div>
             {/* Header Switcher Tabs */}
             <div className="space-y-4 pb-6 border-b border-slate-100">
-              <div>
-                <h3 className="text-2xl font-bold text-slate-900 tracking-tight">Sign In</h3>
-                <p className="text-sm text-slate-500 mt-1">Select your account type to continue</p>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-2xl font-bold text-slate-900 tracking-tight">
+                    {authMode === 'signin' ? 'Sign In' : 'Create Account'}
+                  </h3>
+                  <p className="text-sm text-slate-500 mt-1">
+                    {authMode === 'signin'
+                      ? 'Select your account type to continue'
+                      : 'Choose Merchant or Tour Operator to register'}
+                  </p>
+                </div>
+                <div className="inline-flex p-1 bg-slate-100 rounded-xl border border-slate-200/80 self-start sm:self-auto shrink-0">
+                  <button
+                    id="btn-mode-signin"
+                    type="button"
+                    onClick={() => setAuthMode('signin')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                      authMode === 'signin'
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    Sign In
+                  </button>
+                  <button
+                    id="btn-mode-signup"
+                    type="button"
+                    onClick={() => setAuthMode('signup')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1 ${
+                      authMode === 'signup'
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    <UserPlus className="w-3.5 h-3.5" />
+                    Sign Up
+                  </button>
+                </div>
               </div>
 
-              <div className="p-1 bg-slate-100 rounded-xl grid grid-cols-2 items-center gap-1 border border-slate-200/80 w-full">
-                <button
-                  id="login-tab-superadmin"
-                  type="button"
-                  onClick={() => setActiveTab('super_admin')}
-                  className={`px-3.5 py-2.5 rounded-lg text-sm font-semibold transition-all flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer ${
-                    activeTab === 'super_admin'
-                      ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
-                      : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  <ShieldCheck className={`w-4 h-4 shrink-0 ${activeTab === 'super_admin' ? 'text-[#2563EB]' : 'text-slate-400'}`} />
-                  Super Admin
-                </button>
+              {authMode === 'signin' ? (
+                <div className="p-1 bg-slate-100 rounded-xl grid grid-cols-3 items-center gap-1 border border-slate-200/80 w-full">
+                  <button
+                    id="login-tab-superadmin"
+                    type="button"
+                    onClick={() => setActiveTab('super_admin')}
+                    className={`px-2 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                      activeTab === 'super_admin'
+                        ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    <ShieldCheck className={`w-4 h-4 shrink-0 ${activeTab === 'super_admin' ? 'text-[#2563EB]' : 'text-slate-400'}`} />
+                    <span className="truncate">Admin</span>
+                  </button>
 
-                <button
-                  id="login-tab-merchant"
-                  type="button"
-                  onClick={() => setActiveTab('merchant')}
-                  className={`px-3.5 py-2.5 rounded-lg text-sm font-semibold transition-all flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer ${
-                    activeTab === 'merchant'
-                      ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
-                      : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  <Store className={`w-4 h-4 shrink-0 ${activeTab === 'merchant' ? 'text-[#2563EB]' : 'text-slate-400'}`} />
-                  Merchant
-                </button>
-              </div>
+                  <button
+                    id="login-tab-merchant"
+                    type="button"
+                    onClick={() => setActiveTab('merchant')}
+                    className={`px-2 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                      activeTab === 'merchant'
+                        ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    <Store className={`w-4 h-4 shrink-0 ${activeTab === 'merchant' ? 'text-[#2563EB]' : 'text-slate-400'}`} />
+                    <span className="truncate">Merchant</span>
+                  </button>
+
+                  <button
+                    id="login-tab-tour-operator"
+                    type="button"
+                    onClick={() => setActiveTab('tour_operator')}
+                    className={`px-2 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                      activeTab === 'tour_operator'
+                        ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    <Compass className={`w-4 h-4 shrink-0 ${activeTab === 'tour_operator' ? 'text-[#2563EB]' : 'text-slate-400'}`} />
+                    <span className="truncate">Tour Op</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="p-1 bg-slate-100 rounded-xl grid grid-cols-2 items-center gap-1 border border-slate-200/80 w-full">
+                  <button
+                    id="signup-type-merchant"
+                    type="button"
+                    onClick={() => setSignupType('merchant')}
+                    className={`px-3 py-2.5 rounded-lg text-sm font-semibold transition-all flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer ${
+                      signupType === 'merchant'
+                        ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    <Store className={`w-4 h-4 shrink-0 ${signupType === 'merchant' ? 'text-[#2563EB]' : 'text-slate-400'}`} />
+                    Merchant
+                  </button>
+
+                  <button
+                    id="signup-type-tour-operator"
+                    type="button"
+                    onClick={() => setSignupType('tour_operator')}
+                    className={`px-3 py-2.5 rounded-lg text-sm font-semibold transition-all flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer ${
+                      signupType === 'tour_operator'
+                        ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    <Compass className={`w-4 h-4 shrink-0 ${signupType === 'tour_operator' ? 'text-[#2563EB]' : 'text-slate-400'}`} />
+                    Tour Operator
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Interactive Form */}
+            {authMode === 'signup' ? (
+              <form onSubmit={handleSignupSubmit} className="mt-6 space-y-4">
+                {signupType === 'tour_operator' && (
+                  <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
+                    Tour Operator accounts require Super Admin approval before listing tour packages.
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
+                      {signupType === 'merchant' ? (
+                        <Building2 className="w-3.5 h-3.5 text-slate-400" />
+                      ) : (
+                        <Compass className="w-3.5 h-3.5 text-slate-400" />
+                      )}
+                      {signupType === 'merchant' ? 'Store / Business Name *' : 'Operator / Agency Name *'}
+                    </label>
+                    <input
+                      id="input-signup-business"
+                      type="text"
+                      required
+                      value={signupBusinessName}
+                      onChange={e => setSignupBusinessName(e.target.value)}
+                      placeholder={signupType === 'merchant' ? 'e.g. Fresh Mart' : 'e.g. Horizon Tours'}
+                      className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl bg-slate-50/70 focus:ring-2 focus:ring-[#2563EB]/25 focus:border-[#2563EB] focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
+                      <User className="w-3.5 h-3.5 text-slate-400" />
+                      {signupType === 'merchant' ? 'Owner Name *' : 'Contact Person *'}
+                    </label>
+                    <input
+                      id="input-signup-owner"
+                      type="text"
+                      required
+                      value={signupOwnerName}
+                      onChange={e => setSignupOwnerName(e.target.value)}
+                      placeholder="Full name"
+                      className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl bg-slate-50/70 focus:ring-2 focus:ring-[#2563EB]/25 focus:border-[#2563EB] focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
+                      <Mail className="w-3.5 h-3.5 text-slate-400" /> Email Address *
+                    </label>
+                    <input
+                      id="input-signup-email"
+                      type="email"
+                      required
+                      value={signupEmail}
+                      onChange={e => setSignupEmail(e.target.value)}
+                      placeholder="you@company.com"
+                      className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl bg-slate-50/70 focus:ring-2 focus:ring-[#2563EB]/25 focus:border-[#2563EB] focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
+                      <Phone className="w-3.5 h-3.5 text-slate-400" /> Phone Number *
+                    </label>
+                    <input
+                      id="input-signup-phone"
+                      type="tel"
+                      required
+                      value={signupPhone}
+                      onChange={e => setSignupPhone(e.target.value)}
+                      placeholder="+971 50 123 4567"
+                      className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl bg-slate-50/70 focus:ring-2 focus:ring-[#2563EB]/25 focus:border-[#2563EB] focus:outline-none"
+                    />
+                  </div>
+
+                  {signupType === 'tour_operator' && (
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
+                        <MapPin className="w-3.5 h-3.5 text-slate-400" /> City
+                      </label>
+                      <input
+                        id="input-signup-city"
+                        type="text"
+                        value={signupCity}
+                        onChange={e => setSignupCity(e.target.value)}
+                        placeholder="e.g. Dubai"
+                        className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl bg-slate-50/70 focus:ring-2 focus:ring-[#2563EB]/25 focus:border-[#2563EB] focus:outline-none"
+                      />
+                    </div>
+                  )}
+
+                  <div className={signupType === 'tour_operator' ? '' : 'sm:col-span-2'}>
+                    <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
+                      <Lock className="w-3.5 h-3.5 text-slate-400" /> Password *
+                    </label>
+                    <div className="relative">
+                      <input
+                        id="input-signup-password"
+                        type={showPassword ? 'text' : 'password'}
+                        required
+                        minLength={6}
+                        value={signupPassword}
+                        onChange={e => setSignupPassword(e.target.value)}
+                        placeholder="Minimum 6 characters"
+                        className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl bg-slate-50/70 focus:ring-2 focus:ring-[#2563EB]/25 focus:border-[#2563EB] focus:outline-none pr-10"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+                      >
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  id="btn-signup-submit"
+                  type="submit"
+                  className="w-full py-3.5 bg-[#2563EB] hover:bg-[#1D4ED8] active:scale-[0.99] text-white text-sm font-semibold rounded-xl transition-all shadow-sm flex items-center justify-center gap-2 mt-2 cursor-pointer"
+                >
+                  <span>
+                    {signupType === 'merchant'
+                      ? 'Create Merchant Account'
+                      : 'Register as Tour Operator'}
+                  </span>
+                  <ArrowRight className="w-4 h-4 shrink-0" />
+                </button>
+              </form>
+            ) : (
             <form onSubmit={handleSubmit} className="mt-6 space-y-5">
               
               {/* SUPER ADMIN FIELDS */}
@@ -363,6 +731,90 @@ export const LoginPage: React.FC = () => {
                         aria-label={showPassword ? 'Hide password' : 'Show password'}
                       >
                         {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+                </>
+              ) : activeTab === 'tour_operator' ? (
+                /* TOUR OPERATOR FIELDS */
+                <>
+                  {tourOperators.length > 0 && (
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center justify-between">
+                        <span className="flex items-center gap-1.5">
+                          <Compass className="w-3.5 h-3.5 text-slate-400" /> Select Tour Operator
+                        </span>
+                        <span className="text-[10px] text-[#4285F4] font-bold">({tourOperators.length} Registered)</span>
+                      </label>
+                      <div className="relative">
+                        <select
+                          id="select-login-operator"
+                          value={selectedOperatorId}
+                          onChange={e => handleOperatorSelect(e.target.value)}
+                          className="w-full px-3.5 py-2.5 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#4285F4] focus:outline-none bg-slate-50/50 font-bold text-slate-800 appearance-none pr-8 transition-all"
+                        >
+                          {tourOperators.map(op => (
+                            <option key={op.id} value={op.id}>
+                              {op.operatorName} — {op.contactName} ({op.approvalStatus})
+                            </option>
+                          ))}
+                        </select>
+                        <Compass className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      </div>
+                    </div>
+                  )}
+
+                  {tourOperators.length === 0 && (
+                    <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-800 flex items-center justify-between gap-2">
+                      <span>No Tour Operator accounts yet.</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAuthMode('signup');
+                          setSignupType('tour_operator');
+                        }}
+                        className="font-bold text-[#2563EB] underline shrink-0 cursor-pointer"
+                      >
+                        Sign Up
+                      </button>
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
+                      <Mail className="w-3.5 h-3.5 text-slate-400" /> Tour Operator Email or Username
+                    </label>
+                    <input
+                      id="input-operator-email"
+                      type="text"
+                      required
+                      value={operatorEmail}
+                      onChange={e => setOperatorEmail(e.target.value)}
+                      placeholder="operator@tours.com"
+                      className="w-full px-3.5 py-2.5 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#4285F4] focus:outline-none bg-slate-50/50 font-medium text-slate-800 transition-all"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
+                      <Lock className="w-3.5 h-3.5 text-slate-400" /> Account Password
+                    </label>
+                    <div className="relative">
+                      <input
+                        id="input-operator-password"
+                        type={showPassword ? 'text' : 'password'}
+                        required
+                        value={operatorPassword}
+                        onChange={e => setOperatorPassword(e.target.value)}
+                        placeholder="••••••••"
+                        className="w-full px-3.5 py-2.5 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#4285F4] focus:outline-none bg-slate-50/50 font-medium text-slate-800 pr-10 transition-all"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+                      >
+                        {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                       </button>
                     </div>
                   </div>
@@ -482,14 +934,21 @@ export const LoginPage: React.FC = () => {
                 type="submit"
                 className="w-full py-3.5 bg-[#2563EB] hover:bg-[#1D4ED8] active:scale-[0.99] text-white text-sm font-semibold rounded-xl transition-all shadow-sm flex items-center justify-center gap-2 mt-2 cursor-pointer"
               >
-                <span>{activeTab === 'super_admin' ? 'Sign In to Admin Portal' : `Sign In to ${selectedMerchant?.businessName || 'Store Portal'}`}</span>
+                <span>
+                  {activeTab === 'super_admin'
+                    ? 'Sign In to Admin Portal'
+                    : activeTab === 'tour_operator'
+                      ? `Sign In to ${selectedOperator?.operatorName || 'Tour Operator Portal'}`
+                      : `Sign In to ${selectedMerchant?.businessName || 'Store Portal'}`}
+                </span>
                 <ArrowRight className="w-4 h-4 shrink-0" />
               </button>
             </form>
+            )}
           </div>
 
           {/* Quick Demo Access Component (Merchant Tab Only) */}
-          {activeTab === 'merchant' && (
+          {authMode === 'signin' && activeTab === 'merchant' && (
             <div className="pt-4 border-t border-slate-100 space-y-2.5">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1 whitespace-nowrap">
@@ -558,7 +1017,7 @@ export const LoginPage: React.FC = () => {
         {forgotStep === 'email' && (
           <form onSubmit={handleSendResetCode} className="space-y-4 text-xs">
             {/* Account Type Toggle */}
-            <div className="p-1 bg-slate-100 rounded-xl grid grid-cols-2 gap-1 border border-slate-200/80">
+            <div className="p-1 bg-slate-100 rounded-xl grid grid-cols-3 gap-1 border border-slate-200/80">
               <button
                 type="button"
                 id="forgot-role-admin"
@@ -566,14 +1025,14 @@ export const LoginPage: React.FC = () => {
                   setResetRole('super_admin');
                   setResetIdentifier(adminEmail);
                 }}
-                className={`py-2 rounded-lg font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                className={`py-2 rounded-lg font-bold transition-all cursor-pointer flex items-center justify-center gap-1 ${
                   resetRole === 'super_admin'
                     ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
                     : 'text-slate-500 hover:text-slate-800'
                 }`}
               >
                 <ShieldCheck className="w-3.5 h-3.5" />
-                Super Admin
+                Admin
               </button>
               <button
                 type="button"
@@ -582,7 +1041,7 @@ export const LoginPage: React.FC = () => {
                   setResetRole('merchant');
                   setResetIdentifier(merchantEmail);
                 }}
-                className={`py-2 rounded-lg font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                className={`py-2 rounded-lg font-bold transition-all cursor-pointer flex items-center justify-center gap-1 ${
                   resetRole === 'merchant'
                     ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
                     : 'text-slate-500 hover:text-slate-800'
@@ -591,12 +1050,32 @@ export const LoginPage: React.FC = () => {
                 <Store className="w-3.5 h-3.5" />
                 Merchant
               </button>
+              <button
+                type="button"
+                id="forgot-role-tour-operator"
+                onClick={() => {
+                  setResetRole('tour_operator');
+                  setResetIdentifier(operatorEmail);
+                }}
+                className={`py-2 rounded-lg font-bold transition-all cursor-pointer flex items-center justify-center gap-1 ${
+                  resetRole === 'tour_operator'
+                    ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                <Compass className="w-3.5 h-3.5" />
+                Tour Op
+              </button>
             </div>
 
             <div>
               <label className="block font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
                 <Mail className="w-3.5 h-3.5 text-slate-400" />
-                {resetRole === 'super_admin' ? 'Admin Email Address' : 'Merchant Email or Username'}
+                {resetRole === 'super_admin'
+                  ? 'Admin Email Address'
+                  : resetRole === 'tour_operator'
+                    ? 'Tour Operator Email or Username'
+                    : 'Merchant Email or Username'}
               </label>
               <input
                 id="input-forgot-identifier"
@@ -604,7 +1083,13 @@ export const LoginPage: React.FC = () => {
                 required
                 value={resetIdentifier}
                 onChange={e => setResetIdentifier(e.target.value)}
-                placeholder={resetRole === 'super_admin' ? 'admin@xamate.com' : 'merchant@store.com'}
+                placeholder={
+                  resetRole === 'super_admin'
+                    ? 'admin@xamate.com'
+                    : resetRole === 'tour_operator'
+                      ? 'operator@tours.com'
+                      : 'merchant@store.com'
+                }
                 className="w-full px-3.5 py-2.5 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#4285F4] focus:outline-none bg-slate-50/50 font-medium text-slate-800"
               />
             </div>

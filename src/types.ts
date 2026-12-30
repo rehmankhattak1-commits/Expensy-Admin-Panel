@@ -3,9 +3,10 @@ export interface AuthUser {
   email: string;
   role: UserRole;
   merchantId?: string;
+  tourOperatorId?: string;
 }
 
-export type UserRole = 'super_admin' | 'merchant';
+export type UserRole = 'super_admin' | 'merchant' | 'tour_operator';
 
 export type SubscriptionPlanTier = 'Starter' | 'Professional' | 'Enterprise';
 
@@ -211,4 +212,51 @@ export interface PlatformSettings {
   supportEmail: string;
   allowMerchantSelfRegistration: boolean;
   autoExpiryNotifications: boolean;
+}
+
+export interface TourOperator {
+  id: string;
+  operatorName: string;
+  contactName: string;
+  email: string;
+  phone: string;
+  city?: string;
+  username?: string;
+  password?: string;
+  status: 'active' | 'inactive' | 'pending_approval' | 'rejected';
+  approvalStatus: 'pending' | 'approved' | 'rejected';
+  rejectionReason?: string;
+  createdAt: string;
+}
+
+export interface TourPackage {
+  id: string;
+  operatorId?: string;
+  operatorName: string;
+  title: string;
+  city: string;
+  duration: string;
+  image: string;
+  pricePerPerson: number;
+  currency: string;
+  seatsTotal: number;
+  status: 'active' | 'inactive';
+  createdAt: string;
+}
+
+export interface TourBooking {
+  id: string;
+  tourId?: string;
+  tourTitle?: string;
+  operatorId?: string;
+  operatorName?: string;
+  userName: string;
+  userEmail?: string;
+  userPhone?: string;
+  seats: number;
+  totalPrice: number;
+  currency?: string;
+  bookingDate?: string;
+  status: 'pending' | 'confirmed' | 'completed';
+  createdAt?: string;
 }

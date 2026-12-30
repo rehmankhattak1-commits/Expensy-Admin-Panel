@@ -36,6 +36,10 @@ import { MerchantPaymentsView } from './components/merchant/MerchantPaymentsView
 import { MerchantProfile } from './components/merchant/MerchantProfile';
 import { MerchantSettings } from './components/merchant/MerchantSettings';
 
+// Tour Operator Views
+import { TourPackagesManager } from './components/tour/TourPackagesManager';
+import { TourBookingsManager } from './components/tour/TourBookingsManager';
+
 const MainContent: React.FC = () => {
   const { isAuthenticated, role, activeNav } = useApp();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -93,6 +97,10 @@ const MainContent: React.FC = () => {
         return <AppBannersManager />;
       case 'sale-items':
         return <SaleItemsManager mode="super_admin" />;
+      case 'tour-packages':
+        return <TourPackagesManager mode="super_admin" />;
+      case 'tour-bookings':
+        return <TourBookingsManager mode="super_admin" />;
       case 'subscriptions':
         return <SubscriptionsManager />;
       case 'payments':
@@ -135,6 +143,22 @@ const MainContent: React.FC = () => {
     }
   };
 
+  const renderTourOperatorView = () => {
+    switch (activeNav) {
+      case 'tour-bookings':
+        return <TourBookingsManager mode="tour_operator" />;
+      case 'tour-packages':
+      default:
+        return <TourPackagesManager mode="tour_operator" />;
+    }
+  };
+
+  const renderActiveView = () => {
+    if (role === 'super_admin') return renderSuperAdminView();
+    if (role === 'tour_operator') return renderTourOperatorView();
+    return renderMerchantView();
+  };
+
   return (
     <div className="flex h-[100dvh] w-full bg-[#F6F8FB] font-sans overflow-hidden text-slate-900">
       {/* Left Sidebar (Collapsible on desktop, Drawer on mobile) */}
@@ -153,13 +177,13 @@ const MainContent: React.FC = () => {
         {/* Scrollable Main Content Viewport */}
         <div className="flex-1 overflow-y-auto overflow-x-hidden min-h-0 flex flex-col overscroll-contain">
           <div className="p-3 sm:p-6 lg:p-7 pb-10 sm:pb-8 space-y-5 sm:space-y-6 flex-1 min-w-0">
-            {role === 'super_admin' ? renderSuperAdminView() : renderMerchantView()}
+            {renderActiveView()}
           </div>
 
           {/* Clean Minimal Footer (scrolls naturally so bottom buttons stay unobstructed on mobile) */}
           <footer className="py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-white border-t border-slate-200/80 flex items-center px-4 sm:px-6 lg:px-7 text-xs font-medium text-slate-500 justify-between flex-shrink-0 mt-auto">
             <span className="truncate">© 2026 Xamate. All rights reserved.</span>
-            <span className="hidden sm:inline text-slate-400">Admin & Merchant Portal</span>
+            <span className="hidden sm:inline text-slate-400">Admin, Merchant & Tour Portal</span>
           </footer>
         </div>
       </main>

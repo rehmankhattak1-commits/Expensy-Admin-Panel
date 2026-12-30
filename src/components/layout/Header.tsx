@@ -25,6 +25,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileMenu }) => {
     activeMerchantId,
     setActiveMerchantId,
     activeMerchant,
+    activeTourOperator,
     notifications,
     markNotificationAsRead,
     resetToDemoData,
@@ -56,6 +57,8 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileMenu }) => {
     'app-banners': 'App Banner',
     offers: 'App Banner',
     'sale-items': 'Sale Items',
+    'tour-packages': 'Tour Packages',
+    'tour-bookings': 'Tour Bookings',
     coupons: 'Promo Coupons',
     subscription: 'My Subscription',
     profile: 'Business Profile',
@@ -221,31 +224,45 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileMenu }) => {
         </div>
 
         {/* Reset Demo Data Button */}
-        <button
-          id="btn-reset-demo"
-          onClick={() => {
-            if (window.confirm('Reset all Xamate data to original state?')) {
-              resetToDemoData();
-            }
-          }}
-          className="hidden sm:inline-flex p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors cursor-pointer"
-          title="Reset Demo Data"
-        >
-          <RotateCcw className="w-4 h-4" />
-        </button>
+        {role !== 'tour_operator' && (
+          <button
+            id="btn-reset-demo"
+            onClick={() => {
+              if (window.confirm('Reset all Xamate data to original state?')) {
+                resetToDemoData();
+              }
+            }}
+            className="hidden sm:inline-flex p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors cursor-pointer"
+            title="Reset Demo Data"
+          >
+            <RotateCcw className="w-4 h-4" />
+          </button>
+        )}
 
         {/* User Profile Avatar Pill */}
         <div className="flex items-center gap-1.5 sm:gap-2.5 pl-1.5 sm:pl-3 border-l border-slate-200">
           <div className="text-right hidden md:block">
             <p className="text-xs font-bold text-slate-900 leading-none">
-              {role === 'super_admin' ? 'Alex Thorne' : activeMerchant?.ownerName || 'Store Owner'}
+              {role === 'super_admin'
+                ? 'Alex Thorne'
+                : role === 'tour_operator'
+                  ? activeTourOperator?.contactName || activeTourOperator?.operatorName || 'Tour Operator'
+                  : activeMerchant?.ownerName || 'Store Owner'}
             </p>
             <p className="text-[9px] text-purple-600 mt-1 uppercase tracking-wider font-extrabold">
-              {role === 'super_admin' ? 'SUPER ADMINISTRATOR' : activeMerchant?.businessName || 'Merchant'}
+              {role === 'super_admin'
+                ? 'SUPER ADMINISTRATOR'
+                : role === 'tour_operator'
+                  ? activeTourOperator?.operatorName || 'Tour Operator'
+                  : activeMerchant?.businessName || 'Merchant'}
             </p>
           </div>
           <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-purple-600 text-white flex items-center justify-center font-bold text-[11px] sm:text-xs shadow-xs border border-purple-700 flex-shrink-0">
-            {role === 'super_admin' ? 'AT' : activeMerchant?.ownerName?.substring(0, 2).toUpperCase() || 'M'}
+            {role === 'super_admin'
+              ? 'AT'
+              : role === 'tour_operator'
+                ? (activeTourOperator?.operatorName || 'TO').substring(0, 2).toUpperCase()
+                : activeMerchant?.ownerName?.substring(0, 2).toUpperCase() || 'M'}
           </div>
 
           {/* Sign Out Button */}

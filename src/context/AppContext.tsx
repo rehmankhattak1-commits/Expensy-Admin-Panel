@@ -15,7 +15,10 @@ import {
   PlatformSettings,
   AppNotification,
   SubscriptionPlanTier,
-  ConcernReport
+  ConcernReport,
+  TourOperator,
+  TourPackage,
+  TourBooking
 } from '../types';
 import {
   INITIAL_PLANS,
@@ -109,6 +112,7 @@ async function syncAdminTables(state: any) {
     ['admin_flyers', rows(state.flyers, { merchantId: 'merchant_id', storeId: 'store_id', branchIds: 'branch_ids', title: 'title', image: 'image', images: 'images', categoryId: 'category_id', offerDetails: 'offer_details', discountPercentage: 'discount_percentage', couponCode: 'coupon_code', startDate: 'start_date', expiryDate: 'expiry_date', status: 'status', viewsCount: 'views_count', sharesCount: 'shares_count' })],
     ['admin_offer_banners', rows(state.offerBanners, { merchantId: 'merchant_id', storeId: 'store_id', title: 'title', subtitle: 'subtitle', imageUrl: 'image_url', targetFlyerId: 'target_flyer_id', priority: 'priority', status: 'status', startDate: 'start_date', expiryDate: 'expiry_date' })],
     ['sale_items', rows(state.saleItems, { storeId: 'store_id', merchantId: 'merchant_id', name: 'name', oldPrice: 'old_price', newPrice: 'new_price', kind: 'kind', endsAt: 'ends_at', imageUrl: 'image_url', status: 'status' })],
+    ['admin_tour_packages', rows(state.tourPackages, { operatorId: 'operator_id', operatorName: 'operator_name', title: 'title', city: 'city', duration: 'duration', image: 'image', pricePerPerson: 'price_per_person', currency: 'currency', seatsTotal: 'seats_total', status: 'status', createdAt: 'created_at' })],
     ['admin_coupons', rows(state.coupons, { merchantId: 'merchant_id', code: 'code', title: 'title', discountType: 'discount_type', discountValue: 'discount_value', minPurchaseAmount: 'min_purchase_amount', maxDiscountAmount: 'max_discount_amount', validFrom: 'valid_from', validUntil: 'valid_until', usageLimit: 'usage_limit', timesUsed: 'times_used', branchIds: 'branch_ids', status: 'status' })],
     ['merchant_payments', rows(state.payments, { merchantId: 'merchant_id', merchantName: 'merchant_name', branchId: 'branch_id', branchName: 'branch_name', amount: 'amount', paymentDate: 'payment_date', paymentMethod: 'payment_method', invoiceNumber: 'invoice_number', status: 'status', notes: 'notes' })],
     ['admin_notifications', rows(state.notifications, { title: 'title', message: 'message', timestamp: 'timestamp', type: 'type', read: 'is_read', roleTarget: 'role_target', merchantId: 'merchant_id' })],
@@ -124,6 +128,54 @@ async function syncAdminTables(state: any) {
       });
     } catch {}
   }
+}
+
+async function deleteTourPackageFromDb(id: string) {
+  try {
+    await fetch(`${SUPABASE_URL}/rest/v1/admin_tour_packages?id=eq.${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers,
+    });
+  } catch {}
+}
+
+async function fetchTourBookingsFromDb(): Promise<TourBooking[] | null> {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/tour_bookings?select=*&order=created_at.desc`, {
+      headers,
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (!Array.isArray(data)) return null;
+    return data.map((row: any) => ({
+      id: String(row.id),
+      tourId: row.tour_id ?? row.tourId ?? undefined,
+      tourTitle: row.tour_title ?? row.tourTitle ?? undefined,
+      operatorId: row.operator_id ?? row.operatorId ?? undefined,
+      operatorName: row.operator_name ?? row.operatorName ?? undefined,
+      userName: String(row.user_name ?? row.userName ?? 'Guest'),
+      userEmail: row.user_email ?? row.userEmail ?? undefined,
+      userPhone: row.user_phone ?? row.userPhone ?? undefined,
+      seats: Number(row.seats ?? 1),
+      totalPrice: Number(row.total_price ?? row.totalPrice ?? 0),
+      currency: row.currency ?? undefined,
+      bookingDate: row.booking_date ?? row.bookingDate ?? undefined,
+      status: (['pending', 'confirmed', 'completed'].includes(row.status) ? row.status : 'pending') as TourBooking['status'],
+      createdAt: row.created_at ?? row.createdAt ?? undefined,
+    }));
+  } catch {
+    return null;
+  }
+}
+
+async function patchTourBookingStatusInDb(id: string, status: TourBooking['status']) {
+  try {
+    await fetch(`${SUPABASE_URL}/rest/v1/tour_bookings?id=eq.${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: { ...headers, Prefer: 'return=minimal' },
+      body: JSON.stringify({ status }),
+    });
+  } catch {}
 }
 
 let saveTimer: any = null;
@@ -154,7 +206,7 @@ export interface ToastMessage {
 interface AppContextType {
   isAuthenticated: boolean;
   currentUser: AuthUser | null;
-  login: (role: UserRole, email: string, merchantId?: string) => void;
+  login: (role: UserRole, email: string, merchantId?: string, tourOperatorId?: string) => void;
   logout: () => void;
 
   role: UserRole;
@@ -162,6 +214,9 @@ interface AppContextType {
   activeMerchantId: string;
   setActiveMerchantId: (id: string) => void;
   activeMerchant: Merchant | undefined;
+  activeTourOperatorId: string;
+  setActiveTourOperatorId: (id: string) => void;
+  activeTourOperator: TourOperator | undefined;
   
   activeNav: string;
   setActiveNav: (nav: string) => void;
@@ -180,10 +235,13 @@ interface AppContextType {
   notifications: AppNotification[];
   settings: PlatformSettings;
   concernReports: ConcernReport[];
+  tourOperators: TourOperator[];
+  tourPackages: TourPackage[];
+  tourBookings: TourBooking[];
   toasts: ToastMessage[];
   
   // Handlers - Super Admin
-  addMerchant: (newMerchant: Omit<Merchant, 'id' | 'createdAt'>) => void;
+  addMerchant: (newMerchant: Omit<Merchant, 'id' | 'createdAt'>) => Merchant;
   updateMerchant: (id: string, updates: Partial<Merchant>) => void;
   toggleMerchantStatus: (id: string) => void;
   recordPayment: (payment: Omit<PaymentRecord, 'id'>) => void;
@@ -227,6 +285,17 @@ interface AppContextType {
   addCoupon: (coupon: Omit<Coupon, 'id' | 'timesUsed'>) => void;
   updateCoupon: (id: string, updates: Partial<Coupon>) => void;
   deleteCoupon: (id: string) => void;
+
+  // Handlers - Tour Operator & Tour Packages
+  addTourOperator: (op: Omit<TourOperator, 'id' | 'createdAt' | 'status' | 'approvalStatus'> & { status?: TourOperator['status']; approvalStatus?: TourOperator['approvalStatus'] }) => TourOperator;
+  updateTourOperator: (id: string, updates: Partial<TourOperator>) => void;
+  approveTourOperator: (id: string) => void;
+  rejectTourOperator: (id: string, reason?: string) => void;
+  addTourPackage: (pkg: Omit<TourPackage, 'id' | 'createdAt'>) => void;
+  updateTourPackage: (id: string, updates: Partial<Omit<TourPackage, 'id' | 'createdAt'>>) => void;
+  deleteTourPackage: (id: string) => void;
+  updateTourBookingStatus: (id: string, status: TourBooking['status']) => void;
+  refreshTourBookings: () => Promise<void>;
   
   // Helpers & Utility
   addToast: (type: ToastMessage['type'], message: string) => void;
@@ -253,16 +322,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return localStorage.getItem('expensy_active_merchant') || 'mer_1';
   });
 
+  const [activeTourOperatorId, setActiveTourOperatorIdState] = useState<string>(() => {
+    return localStorage.getItem('expensy_active_tour_operator') || '';
+  });
+
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(() => {
     const saved = localStorage.getItem('expensy_user');
     if (saved) {
       try { return JSON.parse(saved); } catch (e) { /* ignore */ }
     }
     return {
-      name: role === 'super_admin' ? 'Alex Thorne' : 'Store Owner',
+      name: role === 'super_admin' ? 'Alex Thorne' : role === 'tour_operator' ? 'Tour Operator' : 'Store Owner',
       email: role === 'super_admin' ? 'admin@xamate.com' : 'merchant@xamate.com',
       role,
-      merchantId: role === 'merchant' ? activeMerchantId : undefined
+      merchantId: role === 'merchant' ? activeMerchantId : undefined,
+      tourOperatorId: role === 'tour_operator' ? activeTourOperatorId : undefined
     };
   });
 
@@ -368,6 +442,39 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return saved ? JSON.parse(saved) : INITIAL_CONCERN_REPORTS;
   });
 
+  const [tourOperators, setTourOperators] = useState<TourOperator[]>(() => {
+    const saved = localStorage.getItem('expensy_tour_operators');
+    if (!saved) return [];
+    try {
+      const parsed = JSON.parse(saved);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [tourPackages, setTourPackages] = useState<TourPackage[]>(() => {
+    const saved = localStorage.getItem('expensy_tour_packages');
+    if (!saved) return [];
+    try {
+      const parsed = JSON.parse(saved);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [tourBookings, setTourBookings] = useState<TourBooking[]>(() => {
+    const saved = localStorage.getItem('expensy_tour_bookings');
+    if (!saved) return [];
+    try {
+      const parsed = JSON.parse(saved);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   // Supabase: load Admin Panel data from the same database as the app
@@ -403,7 +510,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           });
         }
         if (remote.concernReports) setConcernReports(remote.concernReports);
+        if (Array.isArray(remote.tourOperators)) setTourOperators(remote.tourOperators);
+        if (Array.isArray(remote.tourPackages)) setTourPackages(remote.tourPackages);
+        if (Array.isArray(remote.tourBookings)) setTourBookings(remote.tourBookings);
       }
+      fetchTourBookingsFromDb().then((liveBookings) => {
+        if (liveBookings && liveBookings.length > 0) {
+          setTourBookings(liveBookings);
+        }
+      });
       setSupabaseLoaded(true);
     });
   }, []);
@@ -411,8 +526,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Supabase: save every Admin Panel change to the database
   useEffect(() => {
     if (!supabaseLoaded) return;
-    saveAdminState({ plans, merchants, stores, branches, categories, flyers, offerBanners, saleItems, coupons, payments, notifications, settings, concernReports });
-  }, [supabaseLoaded, plans, merchants, stores, branches, categories, flyers, offerBanners, saleItems, coupons, payments, notifications, settings, concernReports]);
+    saveAdminState({ plans, merchants, stores, branches, categories, flyers, offerBanners, saleItems, coupons, payments, notifications, settings, concernReports, tourOperators, tourPackages, tourBookings });
+  }, [supabaseLoaded, plans, merchants, stores, branches, categories, flyers, offerBanners, saleItems, coupons, payments, notifications, settings, concernReports, tourOperators, tourPackages, tourBookings]);
 
   // Sync state to local storage
   useEffect(() => {
@@ -491,6 +606,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     localStorage.setItem('expensy_concern_reports', JSON.stringify(concernReports));
   }, [concernReports]);
 
+  useEffect(() => {
+    localStorage.setItem('expensy_active_tour_operator', activeTourOperatorId);
+  }, [activeTourOperatorId]);
+
+  useEffect(() => {
+    localStorage.setItem('expensy_tour_operators', JSON.stringify(tourOperators));
+  }, [tourOperators]);
+
+  useEffect(() => {
+    localStorage.setItem('expensy_tour_packages', JSON.stringify(tourPackages));
+  }, [tourPackages]);
+
+  useEffect(() => {
+    localStorage.setItem('expensy_tour_bookings', JSON.stringify(tourBookings));
+  }, [tourBookings]);
+
   // Silently detect visitor's country currency via IP lookup when auto-detect is enabled
   useEffect(() => {
     if (settings.autoDetectCurrency === false) return;
@@ -551,13 +682,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => clearInterval(interval);
   }, []);
 
-  // Derived current merchant
+  // Derived current merchant & tour operator
   const activeMerchant = merchants.find(m => m.id === activeMerchantId) || merchants[0];
+  const activeTourOperator = tourOperators.find(op => op.id === activeTourOperatorId) || tourOperators[0];
 
   const setRole = (newRole: UserRole) => {
     setRoleState(newRole);
-    setActiveNavState('dashboard');
-    addToast('info', `Switched view to ${newRole === 'super_admin' ? 'Super Admin' : 'Merchant Portal'}`);
+    setActiveNavState(newRole === 'tour_operator' ? 'tour-packages' : 'dashboard');
+    const roleLabel =
+      newRole === 'super_admin'
+        ? 'Super Admin'
+        : newRole === 'tour_operator'
+          ? 'Tour Operator Portal'
+          : 'Merchant Portal';
+    addToast('info', `Switched view to ${roleLabel}`);
   };
 
   const setActiveMerchantId = (id: string) => {
@@ -565,6 +703,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const m = merchants.find(item => item.id === id);
     if (m) {
       addToast('info', `Switched active merchant to ${m.businessName}`);
+    }
+  };
+
+  const setActiveTourOperatorId = (id: string) => {
+    setActiveTourOperatorIdState(id);
+    const op = tourOperators.find(item => item.id === id);
+    if (op) {
+      addToast('info', `Switched active tour operator to ${op.operatorName}`);
     }
   };
 
@@ -585,7 +731,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // Super Admin Actions
-  const addMerchant = (newMerchant: Omit<Merchant, 'id' | 'createdAt'>) => {
+  const addMerchant = (newMerchant: Omit<Merchant, 'id' | 'createdAt'>): Merchant => {
     const id = `mer_${Date.now()}`;
     const today = new Date().toISOString().split('T')[0];
     const merchant: Merchant = {
@@ -611,6 +757,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     addToast('success', `Merchant "${merchant.businessName}" created successfully!`);
+    return merchant;
   };
 
   const updateMerchant = (id: string, updates: Partial<Merchant>) => {
@@ -1035,6 +1182,108 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     addToast('info', 'Coupon removed.');
   };
 
+  // Tour Operator & Tour Package Handlers
+  const addTourOperator = (
+    opData: Omit<TourOperator, 'id' | 'createdAt' | 'status' | 'approvalStatus'> & {
+      status?: TourOperator['status'];
+      approvalStatus?: TourOperator['approvalStatus'];
+    }
+  ): TourOperator => {
+    const id = `top_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
+    const today = new Date().toISOString().split('T')[0];
+    const op: TourOperator = {
+      ...opData,
+      id,
+      status: opData.status ?? 'pending_approval',
+      approvalStatus: opData.approvalStatus ?? 'pending',
+      createdAt: today,
+    };
+    setTourOperators(prev => [op, ...prev]);
+
+    const notif: AppNotification = {
+      id: `notif_top_${Date.now()}`,
+      title: 'New Tour Operator Signup',
+      message: `"${op.operatorName}" (${op.contactName}) signed up as a Tour Operator and is awaiting Super Admin approval.`,
+      timestamp: 'Just now',
+      type: 'warning',
+      read: false,
+      roleTarget: 'super_admin',
+    };
+    setNotifications(prev => [notif, ...prev]);
+    addToast('info', `Tour Operator account "${op.operatorName}" submitted for Super Admin approval.`);
+    return op;
+  };
+
+  const updateTourOperator = (id: string, updates: Partial<TourOperator>) => {
+    setTourOperators(prev => prev.map(op => (op.id === id ? { ...op, ...updates } : op)));
+    addToast('success', 'Tour Operator updated.');
+  };
+
+  const approveTourOperator = (id: string) => {
+    const target = tourOperators.find(op => op.id === id);
+    if (!target) return;
+    setTourOperators(prev =>
+      prev.map(op =>
+        op.id === id
+          ? { ...op, status: 'active', approvalStatus: 'approved', rejectionReason: undefined }
+          : op
+      )
+    );
+    addToast('success', `Tour Operator "${target.operatorName}" approved! They can now list tour packages.`);
+  };
+
+  const rejectTourOperator = (id: string, reason?: string) => {
+    const target = tourOperators.find(op => op.id === id);
+    if (!target) return;
+    const finalReason = reason?.trim() || 'Requirements not met';
+    setTourOperators(prev =>
+      prev.map(op =>
+        op.id === id
+          ? { ...op, status: 'rejected', approvalStatus: 'rejected', rejectionReason: finalReason }
+          : op
+      )
+    );
+    addToast('warning', `Tour Operator "${target.operatorName}" rejected.`);
+  };
+
+  const addTourPackage = (pkgData: Omit<TourPackage, 'id' | 'createdAt'>) => {
+    const id = `tour_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
+    const pkg: TourPackage = {
+      ...pkgData,
+      id,
+      createdAt: new Date().toISOString().split('T')[0],
+    };
+    setTourPackages(prev => [pkg, ...prev]);
+    addToast('success', `Tour package "${pkg.title}" added successfully!`);
+  };
+
+  const updateTourPackage = (id: string, updates: Partial<Omit<TourPackage, 'id' | 'createdAt'>>) => {
+    setTourPackages(prev => prev.map(pkg => (pkg.id === id ? { ...pkg, ...updates } : pkg)));
+    addToast('success', 'Tour package updated successfully.');
+  };
+
+  const deleteTourPackage = (id: string) => {
+    setTourPackages(prev => prev.filter(pkg => pkg.id !== id));
+    void deleteTourPackageFromDb(id);
+    addToast('info', 'Tour package deleted.');
+  };
+
+  const updateTourBookingStatus = (id: string, status: TourBooking['status']) => {
+    setTourBookings(prev => prev.map(b => (b.id === id ? { ...b, status } : b)));
+    void patchTourBookingStatusInDb(id, status);
+    addToast('success', `Booking marked as ${status}.`);
+  };
+
+  const refreshTourBookings = async () => {
+    const live = await fetchTourBookingsFromDb();
+    if (live) {
+      setTourBookings(live);
+      addToast('success', `Synced ${live.length} tour booking(s) from database.`);
+    } else {
+      addToast('info', 'Showing saved tour bookings (database table not reachable).');
+    }
+  };
+
   const markNotificationAsRead = (id: string) => {
     setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
   };
@@ -1054,26 +1303,55 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     addToast('info', 'Reset all state back to initial demo data.');
   };
 
-  const login = (selectedRole: UserRole, email: string, targetMerchantId?: string) => {
+  const login = (
+    selectedRole: UserRole,
+    email: string,
+    targetMerchantId?: string,
+    targetTourOperatorId?: string
+  ) => {
     setRoleState(selectedRole);
     if (selectedRole === 'merchant' && targetMerchantId) {
       setActiveMerchantIdState(targetMerchantId);
     }
+    if (selectedRole === 'tour_operator' && targetTourOperatorId) {
+      setActiveTourOperatorIdState(targetTourOperatorId);
+    }
     const foundMerchant = selectedRole === 'merchant'
       ? merchants.find(m => m.id === (targetMerchantId || activeMerchantId))
       : undefined;
+    const foundOperator = selectedRole === 'tour_operator'
+      ? tourOperators.find(op => op.id === (targetTourOperatorId || activeTourOperatorId))
+      : undefined;
 
     const user: AuthUser = {
-      name: selectedRole === 'super_admin' ? 'Alex Thorne' : (foundMerchant?.ownerName || 'Store Owner'),
-      email: email || (selectedRole === 'super_admin' ? 'admin@xamate.com' : (foundMerchant?.email || 'merchant@xamate.com')),
+      name:
+        selectedRole === 'super_admin'
+          ? 'Alex Thorne'
+          : selectedRole === 'tour_operator'
+            ? foundOperator?.contactName || foundOperator?.operatorName || 'Tour Operator'
+            : foundMerchant?.ownerName || 'Store Owner',
+      email:
+        email ||
+        (selectedRole === 'super_admin'
+          ? 'admin@xamate.com'
+          : selectedRole === 'tour_operator'
+            ? foundOperator?.email || 'operator@xamate.com'
+            : foundMerchant?.email || 'merchant@xamate.com'),
       role: selectedRole,
-      merchantId: selectedRole === 'merchant' ? (targetMerchantId || activeMerchantId) : undefined
+      merchantId: selectedRole === 'merchant' ? (targetMerchantId || activeMerchantId) : undefined,
+      tourOperatorId: selectedRole === 'tour_operator' ? (targetTourOperatorId || activeTourOperatorId) : undefined
     };
 
     setCurrentUser(user);
     setIsAuthenticated(true);
-    setActiveNavState('dashboard');
-    addToast('success', `Logged in successfully as ${selectedRole === 'super_admin' ? 'Super Admin' : foundMerchant?.businessName || 'Merchant'}`);
+    setActiveNavState(selectedRole === 'tour_operator' ? 'tour-packages' : 'dashboard');
+    const targetName =
+      selectedRole === 'super_admin'
+        ? 'Super Admin'
+        : selectedRole === 'tour_operator'
+          ? foundOperator?.operatorName || 'Tour Operator'
+          : foundMerchant?.businessName || 'Merchant';
+    addToast('success', `Logged in successfully as ${targetName}`);
   };
 
   const logout = () => {
@@ -1094,6 +1372,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         activeMerchantId,
         setActiveMerchantId,
         activeMerchant,
+        activeTourOperatorId,
+        setActiveTourOperatorId,
+        activeTourOperator,
         activeNav,
         setActiveNav,
         plans,
@@ -1109,6 +1390,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         notifications,
         settings,
         concernReports,
+        tourOperators,
+        tourPackages,
+        tourBookings,
         toasts,
         addMerchant,
         updateMerchant,
@@ -1146,6 +1430,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addCoupon,
         updateCoupon,
         deleteCoupon,
+        addTourOperator,
+        updateTourOperator,
+        approveTourOperator,
+        rejectTourOperator,
+        addTourPackage,
+        updateTourPackage,
+        deleteTourPackage,
+        updateTourBookingStatus,
+        refreshTourBookings,
         addToast,
         removeToast,
         resetToDemoData,
