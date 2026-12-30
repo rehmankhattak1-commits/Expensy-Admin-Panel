@@ -284,11 +284,11 @@ export const StoresManager: React.FC = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
       {/* Header */}
-      <div className="flex items-center justify-between pb-4 border-b border-slate-200">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            <Store className="w-6 h-6 text-[#4285F4]" />
-            My Stores
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200">
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+            <Store className="w-5 h-5 sm:w-6 sm:h-6 text-[#4285F4] shrink-0" />
+            <span>My Stores</span>
           </h1>
           <p className="text-xs text-slate-500 mt-1">
             Merchant Responsibility: Create and manage your store entities and brand profiles.
@@ -297,7 +297,7 @@ export const StoresManager: React.FC = () => {
         <button
           id="btn-add-store-trigger"
           onClick={handleOpenAdd}
-          className="px-4 py-2 bg-[#4285F4] hover:bg-[#3367D6] text-white text-xs font-bold rounded-xl transition-colors shadow-md flex items-center gap-2 cursor-pointer"
+          className="w-full sm:w-auto justify-center shrink-0 px-4 py-2.5 sm:py-2 bg-[#4285F4] hover:bg-[#3367D6] text-white text-xs font-bold rounded-xl transition-colors shadow-md flex items-center gap-2 cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           {myStores.length > 0 ? 'Request New Store' : 'Add Store'}
@@ -838,19 +838,19 @@ export const StoresManager: React.FC = () => {
               </>
             )}
 
-            <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
+            <div className="sticky -bottom-4 sm:-bottom-6 -mx-4 sm:-mx-6 px-4 sm:px-6 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom))] bg-white/95 backdrop-blur-xs border-t border-slate-200 flex flex-col-reverse sm:flex-row justify-end gap-2 z-10">
               <button
                 type="button"
                 id="btn-cancel-store-modal"
                 onClick={() => setIsModalOpen(false)}
-                className="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl font-semibold cursor-pointer"
+                className="w-full sm:w-auto px-4 py-2.5 sm:py-2 bg-slate-100 text-slate-700 rounded-xl font-semibold cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 id="btn-save-store-modal"
-                className="px-5 py-2 bg-[#4285F4] text-white rounded-xl font-bold hover:bg-[#3367D6] shadow-xs cursor-pointer"
+                className="w-full sm:w-auto justify-center px-5 py-2.5 sm:py-2 bg-[#4285F4] text-white rounded-xl font-bold hover:bg-[#3367D6] shadow-xs cursor-pointer"
               >
                 {editingStore ? 'Save Changes' : 'Submit Request for Approval'}
               </button>

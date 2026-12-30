@@ -2724,7 +2724,7 @@ export const SubscriptionsManager: React.FC = () => {
               />
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <div>
                 <label className="block font-bold text-slate-900 mb-1">Max Stores *</label>
                 <input
@@ -2771,17 +2771,17 @@ export const SubscriptionsManager: React.FC = () => {
               />
             </div>
 
-            <div className="pt-3 border-t border-slate-100 flex justify-end gap-2 text-xs">
+            <div className="pt-3 border-t border-slate-100 flex flex-col-reverse sm:flex-row justify-end gap-2 text-xs">
               <button
                 type="button"
                 onClick={() => setSelectedPackageToEdit(null)}
-                className="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl font-bold"
+                className="w-full sm:w-auto px-4 py-2.5 sm:py-2 bg-slate-100 text-slate-700 rounded-xl font-bold"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-5 py-2 bg-[#1E62EC] text-white rounded-xl font-black hover:bg-blue-700 shadow-xs"
+                className="w-full sm:w-auto px-5 py-2.5 sm:py-2 bg-[#1E62EC] text-white rounded-xl font-black hover:bg-blue-700 shadow-xs"
               >
                 Save Package Changes
               </button>
@@ -2832,17 +2832,17 @@ export const SubscriptionsManager: React.FC = () => {
               />
             </div>
 
-            <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
+            <div className="pt-3 border-t border-slate-100 flex flex-col-reverse sm:flex-row justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setSelectedUserPkgToEdit(null)}
-                className="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl font-bold"
+                className="w-full sm:w-auto px-4 py-2.5 sm:py-2 bg-slate-100 text-slate-700 rounded-xl font-bold"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-5 py-2 bg-purple-600 text-white rounded-xl font-black hover:bg-purple-750 shadow-xs"
+                className="w-full sm:w-auto px-5 py-2.5 sm:py-2 bg-purple-600 text-white rounded-xl font-black hover:bg-purple-750 shadow-xs"
               >
                 Save Consumer Package
               </button>
@@ -2885,17 +2885,17 @@ export const SubscriptionsManager: React.FC = () => {
               />
             </div>
 
-            <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
+            <div className="pt-3 border-t border-slate-100 flex flex-col-reverse sm:flex-row justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setSelectedMerchant(null)}
-                className="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl font-bold"
+                className="w-full sm:w-auto px-4 py-2.5 sm:py-2 bg-slate-100 text-slate-700 rounded-xl font-bold"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-5 py-2 bg-[#1E62EC] text-white rounded-xl font-black hover:bg-blue-700 shadow-xs"
+                className="w-full sm:w-auto px-5 py-2.5 sm:py-2 bg-[#1E62EC] text-white rounded-xl font-black hover:bg-blue-700 shadow-xs"
               >
                 Save Plan Changes
               </button>
@@ -2962,17 +2962,17 @@ export const SubscriptionsManager: React.FC = () => {
               </select>
             </div>
 
-            <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
+            <div className="pt-3 border-t border-slate-100 flex flex-col-reverse sm:flex-row justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setSelectedUserSub(null)}
-                className="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl font-bold"
+                className="w-full sm:w-auto px-4 py-2.5 sm:py-2 bg-slate-100 text-slate-700 rounded-xl font-bold"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-5 py-2 bg-purple-600 text-white rounded-xl font-black hover:bg-purple-750 shadow-xs"
+                className="w-full sm:w-auto px-5 py-2.5 sm:py-2 bg-purple-600 text-white rounded-xl font-black hover:bg-purple-750 shadow-xs"
               >
                 Save Subscriber Changes
               </button>
@@ -3004,11 +3004,11 @@ export const SubscriptionsManager: React.FC = () => {
               <input type="number" defaultValue={0} className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900" />
             </div>
 
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setShowSettingsModal(false)}
-                className="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl font-bold"
+                className="w-full sm:w-auto px-4 py-2.5 sm:py-2 bg-slate-100 text-slate-700 rounded-xl font-bold"
               >
                 Close
               </button>
@@ -3018,7 +3018,7 @@ export const SubscriptionsManager: React.FC = () => {
                   setShowSettingsModal(false);
                   addToast('success', 'Global subscription configuration updated.');
                 }}
-                className="px-4 py-2 bg-[#1E62EC] text-white rounded-xl font-black"
+                className="w-full sm:w-auto px-4 py-2.5 sm:py-2 bg-[#1E62EC] text-white rounded-xl font-black"
               >
                 Save System Settings
               </button>

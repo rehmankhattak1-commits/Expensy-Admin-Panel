@@ -525,19 +525,19 @@ export const AppBannersManager: React.FC = () => {
             )}
 
             {/* Form Actions */}
-            <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
+            <div className="sticky -bottom-4 sm:-bottom-6 -mx-4 sm:-mx-6 px-4 sm:px-6 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom))] bg-white/95 backdrop-blur-xs border-t border-slate-200 flex flex-col-reverse sm:flex-row justify-end gap-2 z-10">
               <button
                 type="button"
                 id="btn-cancel-app-banner-modal"
                 onClick={() => setIsModalOpen(false)}
-                className="px-4 py-2.5 bg-slate-100 text-slate-700 rounded-xl font-bold hover:bg-slate-200 transition-colors cursor-pointer"
+                className="w-full sm:w-auto px-4 py-2.5 bg-slate-100 text-slate-700 rounded-xl font-bold hover:bg-slate-200 transition-colors cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 id="btn-save-app-banner-modal"
-                className="px-5 py-2.5 bg-[#4285F4] text-white rounded-xl font-bold hover:bg-[#3367D6] shadow-sm transition-all cursor-pointer"
+                className="w-full sm:w-auto px-5 py-2.5 bg-[#4285F4] text-white rounded-xl font-bold hover:bg-[#3367D6] shadow-sm transition-all cursor-pointer"
               >
                 {editingBanner ? 'Save Changes' : 'Upload Banner'}
               </button>

@@ -694,7 +694,7 @@ export const PaymentsAndDues: React.FC = () => {
               <p className="text-[10px] text-slate-400 mt-1 font-medium">Associate this receipt to a specific physical outlet or headquarters account.</p>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Payment Amount ({settings.currencySymbol}) <span className="text-rose-500">*</span></label>
                 <input
@@ -751,19 +751,19 @@ export const PaymentsAndDues: React.FC = () => {
               />
             </div>
 
-            <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
+            <div className="pt-3 border-t border-slate-100 flex flex-col-reverse sm:flex-row justify-end gap-2">
               <button
                 type="button"
                 id="btn-close-record-payment"
                 onClick={() => setIsRecordModalOpen(false)}
-                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold"
+                className="w-full sm:w-auto px-4 py-2.5 sm:py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 id="btn-submit-payment-modal"
-                className="px-5 py-2 bg-[#1E62EC] hover:bg-[#154ec5] text-white rounded-xl font-black shadow-md"
+                className="w-full sm:w-auto px-5 py-2.5 sm:py-2 bg-[#1E62EC] hover:bg-[#154ec5] text-white rounded-xl font-black shadow-md"
               >
                 Submit Payment Receipt
               </button>
@@ -818,7 +818,7 @@ export const PaymentsAndDues: React.FC = () => {
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Incident Category</label>
                 <select
@@ -862,19 +862,19 @@ export const PaymentsAndDues: React.FC = () => {
               />
             </div>
 
-            <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
+            <div className="pt-3 border-t border-slate-100 flex flex-col-reverse sm:flex-row justify-end gap-2">
               <button
                 type="button"
                 id="btn-close-concern-modal"
                 onClick={() => setIsConcernModalOpen(false)}
-                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold"
+                className="w-full sm:w-auto px-4 py-2.5 sm:py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 id="btn-submit-concern-modal"
-                className="px-5 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl font-black shadow-md"
+                className="w-full sm:w-auto px-5 py-2.5 sm:py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl font-black shadow-md"
               >
                 Log Concern Incident
               </button>

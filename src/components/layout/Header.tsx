@@ -64,9 +64,9 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileMenu }) => {
   const currentTitle = navTitles[activeNav] || 'Xamate Control Center';
 
   return (
-    <header className="h-16 bg-white border-b border-slate-200 flex items-center justify-between gap-2 px-3 sm:px-4 md:px-8 flex-shrink-0 z-30">
+    <header className="h-14 sm:h-16 bg-white border-b border-slate-200 flex items-center justify-between gap-1.5 sm:gap-2 px-2.5 sm:px-4 md:px-8 flex-shrink-0 z-30">
       {/* Mobile Menu Trigger, Title & Mode Badge */}
-      <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+      <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 flex-1">
         <button
           id="btn-open-mobile-sidebar"
           onClick={onOpenMobileMenu}
@@ -76,7 +76,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileMenu }) => {
         >
           <Menu className="w-5 h-5" />
         </button>
-        <h1 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight truncate">
+        <h1 className="text-sm sm:text-lg font-bold text-slate-900 tracking-tight truncate">
           {currentTitle}
         </h1>
         {role === 'merchant' && currentUser?.role === 'super_admin' && (
@@ -190,7 +190,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileMenu }) => {
           </button>
 
           {showNotifs && (
-            <div className="fixed sm:absolute left-3 right-3 sm:left-auto sm:right-0 top-[68px] sm:top-auto sm:mt-2 w-auto sm:w-80 bg-white rounded-xl shadow-xl border border-slate-200 p-3 z-50 animate-in fade-in">
+            <div className="fixed sm:absolute left-3 right-3 sm:left-auto sm:right-0 top-[62px] sm:top-auto sm:mt-2 w-auto sm:w-80 bg-white rounded-xl shadow-xl border border-slate-200 p-3 z-50 animate-in fade-in max-h-[70dvh] flex flex-col">
               <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                 <h4 className="text-xs font-bold text-slate-900">Notifications</h4>
                 <span className="text-[10px] bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full font-bold">

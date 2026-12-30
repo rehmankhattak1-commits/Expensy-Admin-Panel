@@ -38,7 +38,9 @@ export const FlyerPreviewModal: React.FC<FlyerPreviewModalProps> = ({ flyer, isO
   const store = stores.find(s => s.id === flyer.storeId);
   const merchant = merchants.find(m => m.id === flyer.merchantId);
   const category = categories.find(c => c.id === flyer.categoryId);
-  const assignedBranches = branches.filter(b => flyer.branchIds.includes(b.id));
+  const assignedBranches = branches.filter(b => b.storeId === flyer.storeId && flyer.branchIds.includes(b.id));
+  const isAssignedToMainStore = store ? flyer.branchIds.includes(store.id) : false;
+  const assignedLocationCount = assignedBranches.length + (isAssignedToMainStore ? 1 : 0);
 
   const mediaList =
     flyer.images && flyer.images.length > 0
@@ -262,19 +264,26 @@ export const FlyerPreviewModal: React.FC<FlyerPreviewModalProps> = ({ flyer, isO
               </div>
             )}
 
-            {/* Applicable Branches */}
+            {/* Applicable Store / Branches */}
             <div className="space-y-1">
               <div className="flex items-center gap-1 text-[11px] font-semibold text-slate-700">
                 <MapPin className="w-3.5 h-3.5 text-[#4285F4]" />
-                Available at Branches ({assignedBranches.length}):
+                Available at Locations ({assignedLocationCount > 0 ? assignedLocationCount : 'All'}):
               </div>
               <div className="flex flex-wrap gap-1">
-                {assignedBranches.length > 0 ? (
-                  assignedBranches.map(b => (
-                    <span key={b.id} className="text-[10px] px-2 py-0.5 bg-slate-200/80 text-slate-700 rounded-md font-medium">
-                      {b.name} ({b.city})
-                    </span>
-                  ))
+                {assignedLocationCount > 0 ? (
+                  <>
+                    {isAssignedToMainStore && store && (
+                      <span className="text-[10px] px-2 py-0.5 bg-blue-100 text-[#2563EB] rounded-md font-semibold">
+                        Main Store: {store.name}
+                      </span>
+                    )}
+                    {assignedBranches.map(b => (
+                      <span key={b.id} className="text-[10px] px-2 py-0.5 bg-slate-200/80 text-slate-700 rounded-md font-medium">
+                        {b.name} ({b.city})
+                      </span>
+                    ))}
+                  </>
                 ) : (
                   <span className="text-[10px] text-slate-500 italic">All Store Branches</span>
                 )}

@@ -106,6 +106,14 @@ export const FlyersManager: React.FC = () => {
     'https://images.unsplash.com/photo-1610348725531-843dff563e2c?auto=format&fit=crop&w=800&q=80'
   ];
 
+  const selectedStoreObj = myStores.find(s => s.id === storeId) || null;
+  const storeBranches = myBranches.filter(
+    b => b.storeId === storeId && (b.status !== 'rejected' || selectedBranchIds.includes(b.id))
+  );
+  const allStoreTargetIds = selectedStoreObj
+    ? [selectedStoreObj.id, ...storeBranches.map(b => b.id)]
+    : [];
+
   const handleOpenAdd = () => {
     if (isExpiredOrOverdue) {
       addToast('error', 'Your subscription is overdue. Please clear dues to upload new flyers.');
@@ -116,6 +124,7 @@ export const FlyersManager: React.FC = () => {
       return;
     }
 
+    const defaultStoreId = myStores[0]?.id || '';
     setEditingFlyer(null);
     setTitle('');
     setUploadedAssets([
@@ -125,8 +134,8 @@ export const FlyersManager: React.FC = () => {
       }
     ]);
     setImageFileName('');
-    setStoreId(myStores[0]?.id || '');
-    setSelectedBranchIds(myBranches.map(b => b.id)); // Default select all branches
+    setStoreId(defaultStoreId);
+    setSelectedBranchIds(defaultStoreId ? [defaultStoreId] : []);
     setCategoryId(availableCategories[0]?.id || '');
     setOfferDetails('');
     setDiscountPercentage(0);
@@ -149,8 +158,22 @@ export const FlyersManager: React.FC = () => {
       }))
     );
     setImageFileName('');
-    setStoreId(f.storeId);
-    setSelectedBranchIds(f.branchIds);
+    const resolvedStoreId = f.storeId || myStores[0]?.id || '';
+    setStoreId(resolvedStoreId);
+    const targetBranches = myBranches.filter(
+      b => b.storeId === resolvedStoreId && b.status !== 'rejected'
+    );
+    const rawIds = Array.isArray(f.branchIds) ? f.branchIds : [];
+    if (rawIds.length === 0 || rawIds.includes('all')) {
+      setSelectedBranchIds(
+        resolvedStoreId ? [resolvedStoreId, ...targetBranches.map(b => b.id)] : []
+      );
+    } else {
+      const validIds = rawIds.filter(
+        id => id === resolvedStoreId || myBranches.some(b => b.id === id && b.storeId === resolvedStoreId)
+      );
+      setSelectedBranchIds(validIds.length > 0 ? validIds : resolvedStoreId ? [resolvedStoreId] : []);
+    }
     setCategoryId(f.categoryId || availableCategories[0]?.id || '');
     setOfferDetails(f.offerDetails);
     setDiscountPercentage(f.discountPercentage);
@@ -240,20 +263,63 @@ export const FlyersManager: React.FC = () => {
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  const handleToggleBranchSelect = (bId: string) => {
-    if (selectedBranchIds.includes(bId)) {
-      setSelectedBranchIds(prev => prev.filter(id => id !== bId));
+  const handleStoreChange = (newStoreId: string) => {
+    setStoreId(newStoreId);
+    setSelectedBranchIds(newStoreId ? [newStoreId] : []);
+  };
+
+  const handleAssignDropdownChange = (val: string) => {
+    if (!val || val === '__MULTIPLE__') return;
+    if (val === '__ALL__') {
+      setSelectedBranchIds(allStoreTargetIds);
+      return;
+    }
+    setSelectedBranchIds([val]);
+  };
+
+  const handleToggleBranchSelect = (targetId: string) => {
+    if (selectedBranchIds.includes(targetId)) {
+      setSelectedBranchIds(prev => prev.filter(id => id !== targetId));
     } else {
-      setSelectedBranchIds(prev => [...prev, bId]);
+      setSelectedBranchIds(prev => [...prev, targetId]);
     }
   };
 
   const handleSelectAllBranches = () => {
-    setSelectedBranchIds(myBranches.map(b => b.id));
+    setSelectedBranchIds(allStoreTargetIds);
   };
 
   const handleClearBranches = () => {
     setSelectedBranchIds([]);
+  };
+
+  const validSelectedIds = selectedBranchIds.filter(id => allStoreTargetIds.includes(id));
+  const isAllTargetsSelected =
+    storeBranches.length > 0 &&
+    allStoreTargetIds.length > 0 &&
+    allStoreTargetIds.every(id => validSelectedIds.includes(id));
+  const assignDropdownValue = isAllTargetsSelected
+    ? '__ALL__'
+    : validSelectedIds.length === 1
+      ? validSelectedIds[0]
+      : validSelectedIds.length > 1
+        ? '__MULTIPLE__'
+        : '';
+
+  const getAssignedSummary = (targetStoreId: string, branchIds: string[]) => {
+    const storeObj = myStores.find(s => s.id === targetStoreId);
+    const rawIds = Array.isArray(branchIds) ? branchIds : [];
+    if (rawIds.length === 0 || rawIds.includes('all')) {
+      return 'All Store Branches';
+    }
+    const labels: string[] = [];
+    if (rawIds.includes(targetStoreId)) {
+      labels.push(`Main Store${storeObj ? ` (${storeObj.name})` : ''}`);
+    }
+    myBranches
+      .filter(b => b.storeId === targetStoreId && rawIds.includes(b.id))
+      .forEach(b => labels.push(b.name));
+    return labels.length > 0 ? labels.join(', ') : 'All Store Branches';
   };
 
   const calculateDurationInDays = (start: string, expiry: string) => {
@@ -274,14 +340,19 @@ export const FlyersManager: React.FC = () => {
       addToast('error', 'Please upload at least one flyer image/PDF or select a preset.');
       return;
     }
+    if (validSelectedIds.length === 0) {
+      addToast('error', 'Please assign this flyer to the Main Store or at least one branch.');
+      return;
+    }
 
     const allImages = uploadedAssets.map(a => a.src);
     const resolvedCategoryId = categoryId || availableCategories[0]?.id || 'cat_general';
+    const finalBranchIds = validSelectedIds;
 
     if (editingFlyer) {
       updateFlyer(editingFlyer.id, {
         storeId,
-        branchIds: selectedBranchIds,
+        branchIds: finalBranchIds,
         title,
         image: allImages[0],
         images: allImages,
@@ -296,7 +367,7 @@ export const FlyersManager: React.FC = () => {
       addFlyer({
         merchantId: activeMerchant.id,
         storeId,
-        branchIds: selectedBranchIds,
+        branchIds: finalBranchIds,
         title,
         image: allImages[0],
         images: allImages,
@@ -412,11 +483,11 @@ export const FlyersManager: React.FC = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            <FileText className="w-6 h-6 text-[#4285F4]" />
-            Flyers & Promotional Catalogs
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200">
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+            <FileText className="w-5 h-5 sm:w-6 sm:h-6 text-[#4285F4] shrink-0" />
+            <span>Flyers & Promotional Catalogs</span>
           </h1>
           <p className="text-xs text-slate-500 mt-1">
             Merchant Responsibility: Upload, publish, edit, deactivate, and assign promotional flyers to your store branches.
@@ -426,7 +497,7 @@ export const FlyersManager: React.FC = () => {
           id="btn-add-flyer-trigger"
           onClick={handleOpenAdd}
           disabled={isPlanLimitReached || isExpiredOrOverdue}
-          className={`px-4 py-2 text-xs font-bold rounded-xl transition-all shadow-md flex items-center gap-2 ${
+          className={`w-full sm:w-auto justify-center shrink-0 px-4 py-2.5 sm:py-2 text-xs font-bold rounded-xl transition-all shadow-md flex items-center gap-2 ${
             isPlanLimitReached || isExpiredOrOverdue
               ? 'bg-slate-300 text-slate-500 cursor-not-allowed shadow-none'
               : 'bg-[#4285F4] hover:bg-[#3367D6] text-white'
@@ -497,7 +568,7 @@ export const FlyersManager: React.FC = () => {
         ) : (
           filteredFlyers.map(f => {
             const linkedStore = myStores.find(s => s.id === f.storeId);
-            const assignedBranchNames = myBranches.filter(b => f.branchIds.includes(b.id)).map(b => b.name);
+            const assignedLabel = getAssignedSummary(f.storeId, f.branchIds);
             const expiryInfo = getExpiryInfo(f.expiryDate);
             const sparklineData = generate7DayViewSparkline(f.viewsCount, f.id);
 
@@ -639,13 +710,16 @@ export const FlyersManager: React.FC = () => {
                       </span>
                     </div>
 
-                    {/* Assigned Branches */}
-                    <div className="pt-2 border-t border-slate-100 flex items-center gap-1.5 text-[11px] text-slate-500">
+                    {/* Assigned Store / Branches */}
+                    <div
+                      className="pt-2 border-t border-slate-100 flex items-center gap-1.5 text-[11px] text-slate-500"
+                      title={assignedLabel}
+                    >
                       <MapPin className="w-3.5 h-3.5 text-[#4285F4] flex-shrink-0" />
                       <span className="truncate">
-                        {assignedBranchNames.length > 0
-                          ? `Branches: ${assignedBranchNames.join(', ')}`
-                          : 'All Store Branches'}
+                        {assignedLabel === 'All Store Branches'
+                          ? assignedLabel
+                          : `Assigned: ${assignedLabel}`}
                       </span>
                     </div>
 
@@ -764,10 +838,15 @@ export const FlyersManager: React.FC = () => {
                 </div>
 
                 <div className="flex-1 min-w-0 space-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] text-blue-200 font-extrabold uppercase tracking-wider">
-                      {myStores.find(s => s.id === storeId)?.name || 'Select Store'}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] text-blue-200 font-extrabold uppercase tracking-wider truncate">
+                      {selectedStoreObj?.name || 'Select Store'}
                     </span>
+                    {validSelectedIds.length > 0 && (
+                      <span className="text-[9px] text-blue-100 bg-white/10 px-1.5 py-0.5 rounded truncate max-w-[55%]">
+                        {getAssignedSummary(storeId, validSelectedIds)}
+                      </span>
+                    )}
                   </div>
                   <h4 className="font-bold text-sm text-white truncate">
                     {title || 'Enter flyer catalog title...'}
@@ -829,7 +908,7 @@ export const FlyersManager: React.FC = () => {
                     <select
                       id="select-flyer-store"
                       value={storeId}
-                      onChange={e => setStoreId(e.target.value)}
+                      onChange={e => handleStoreChange(e.target.value)}
                       className="w-full px-3 py-2 border border-slate-200 rounded-xl font-bold text-slate-800 focus:ring-2 focus:ring-[#4285F4] focus:border-[#4285F4] transition-all bg-white"
                     >
                       {myStores.map(s => (
@@ -982,59 +1061,148 @@ export const FlyersManager: React.FC = () => {
               </div>
             </div>
 
-            {/* Section 3: Branch Selection */}
-            <div className="space-y-2">
+            {/* Section 3: Assign Store & Branches */}
+            <div className="space-y-2.5">
               <div className="flex items-center justify-between border-b border-slate-100 pb-1.5">
                 <span className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
                   <Building2 className="w-4 h-4 text-[#4285F4]" />
-                  Assign to Branches <span className="text-rose-500">*</span>
+                  Assign Store & Branches <span className="text-rose-500">*</span>
                 </span>
-                <div className="flex items-center gap-2 text-[11px]">
-                  <button
-                    type="button"
-                    onClick={handleSelectAllBranches}
-                    className="text-[#4285F4] font-bold hover:underline"
-                  >
-                    Select All
-                  </button>
-                  <span className="text-slate-300">|</span>
-                  <button
-                    type="button"
-                    onClick={handleClearBranches}
-                    className="text-slate-500 font-medium hover:underline"
-                  >
-                    Clear
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap gap-2 p-3 bg-slate-50 rounded-xl border border-slate-200/80 max-h-32 overflow-y-auto">
-                {myBranches.length === 0 ? (
-                  <span className="text-slate-400 italic text-xs">No branches available. Please create a branch first.</span>
-                ) : (
-                  myBranches.map(b => {
-                    const isSelected = selectedBranchIds.includes(b.id);
-                    return (
-                      <button
-                        key={b.id}
-                        type="button"
-                        onClick={() => handleToggleBranchSelect(b.id)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${
-                          isSelected
-                            ? 'bg-[#4285F4] text-white shadow-xs font-bold'
-                            : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
-                        }`}
-                      >
-                        {isSelected ? <CheckSquare className="w-3.5 h-3.5" /> : <MapPin className="w-3.5 h-3.5 text-slate-400" />}
-                        <span>{b.name}</span>
-                        <span className={`text-[10px] font-normal ${isSelected ? 'text-blue-100' : 'text-slate-400'}`}>
-                          ({b.city})
-                        </span>
-                      </button>
-                    );
-                  })
+                {selectedStoreObj && (
+                  <div className="flex items-center gap-2 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={handleSelectAllBranches}
+                      className="text-[#4285F4] font-bold hover:underline cursor-pointer"
+                    >
+                      Select All
+                    </button>
+                    <span className="text-slate-300">|</span>
+                    <button
+                      type="button"
+                      onClick={handleClearBranches}
+                      className="text-slate-500 font-medium hover:underline cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  </div>
                 )}
               </div>
+
+              {!selectedStoreObj ? (
+                <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 text-slate-400 italic text-xs">
+                  No store available. Please create a store first.
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  <div>
+                    <select
+                      id="select-assign-store-branch"
+                      value={assignDropdownValue}
+                      onChange={e => handleAssignDropdownChange(e.target.value)}
+                      className="w-full px-3 py-2.5 border border-slate-200 rounded-xl font-bold text-slate-800 focus:ring-2 focus:ring-[#4285F4] focus:border-[#4285F4] transition-all bg-white"
+                    >
+                      <option value="">-- Choose Main Store or Branch --</option>
+                      {validSelectedIds.length > 1 && !isAllTargetsSelected && (
+                        <option value="__MULTIPLE__">
+                          Multiple Selected ({validSelectedIds.length} locations)
+                        </option>
+                      )}
+                      {storeBranches.length > 0 && (
+                        <option value="__ALL__">
+                          All — Main Store & All Branches ({allStoreTargetIds.length})
+                        </option>
+                      )}
+                      <optgroup label="Main Store">
+                        <option value={selectedStoreObj.id}>
+                          Main Store: {selectedStoreObj.name} ({selectedStoreObj.category})
+                        </option>
+                      </optgroup>
+                      {storeBranches.length > 0 && (
+                        <optgroup label={`Branches (${storeBranches.length})`}>
+                          {storeBranches.map(b => (
+                            <option key={b.id} value={b.id}>
+                              {b.name} ({b.city})
+                              {b.status === 'pending_approval'
+                                ? ' — Pending'
+                                : b.status === 'inactive'
+                                  ? ' — Inactive'
+                                  : ''}
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
+                    </select>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2 p-3 bg-slate-50 rounded-xl border border-slate-200/80 max-h-36 overflow-y-auto">
+                    {/* Main Store Toggle Chip */}
+                    <button
+                      type="button"
+                      id={`btn-toggle-main-store-${selectedStoreObj.id}`}
+                      onClick={() => handleToggleBranchSelect(selectedStoreObj.id)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
+                        selectedBranchIds.includes(selectedStoreObj.id)
+                          ? 'bg-[#4285F4] text-white shadow-xs font-bold'
+                          : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      {selectedBranchIds.includes(selectedStoreObj.id) ? (
+                        <CheckSquare className="w-3.5 h-3.5" />
+                      ) : (
+                        <Store className="w-3.5 h-3.5 text-slate-400" />
+                      )}
+                      <span>{selectedStoreObj.name}</span>
+                      <span
+                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                          selectedBranchIds.includes(selectedStoreObj.id)
+                            ? 'bg-white/20 text-white'
+                            : 'bg-blue-50 text-[#4285F4]'
+                        }`}
+                      >
+                        Main Store
+                      </span>
+                    </button>
+
+                    {/* Branch Toggle Chips for Selected Store */}
+                    {storeBranches.map(b => {
+                      const isSelected = selectedBranchIds.includes(b.id);
+                      return (
+                        <button
+                          key={b.id}
+                          type="button"
+                          onClick={() => handleToggleBranchSelect(b.id)}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
+                            isSelected
+                              ? 'bg-[#4285F4] text-white shadow-xs font-bold'
+                              : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
+                          }`}
+                        >
+                          {isSelected ? (
+                            <CheckSquare className="w-3.5 h-3.5" />
+                          ) : (
+                            <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                          )}
+                          <span>{b.name}</span>
+                          <span
+                            className={`text-[10px] font-normal ${
+                              isSelected ? 'text-blue-100' : 'text-slate-400'
+                            }`}
+                          >
+                            ({b.city})
+                          </span>
+                        </button>
+                      );
+                    })}
+
+                    {storeBranches.length === 0 && (
+                      <p className="w-full text-[11px] text-slate-500 pt-1">
+                        No branches added for this store yet. The flyer will be published directly to the Main Store.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Section 4: Category (Discount & Coupon kept only on Edit modal, cards, previews & Coupons page) */}
@@ -1244,19 +1412,19 @@ export const FlyersManager: React.FC = () => {
             </div>
 
             {/* Action Buttons */}
-            <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-2">
+            <div className="sticky -bottom-4 sm:-bottom-6 -mx-4 sm:-mx-6 px-4 sm:px-6 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom))] bg-white/95 backdrop-blur-xs border-t border-slate-200 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2 z-10">
               <button
                 type="button"
                 id="btn-cancel-flyer-modal"
                 onClick={() => setIsModalOpen(false)}
-                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold transition-all"
+                className="w-full sm:w-auto px-4 py-2.5 sm:py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold transition-all cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 id="btn-save-flyer-modal"
-                className="px-6 py-2.5 bg-gradient-to-r from-[#4285F4] to-indigo-600 hover:from-[#3367D6] hover:to-indigo-700 text-white rounded-xl font-black shadow-md hover:shadow-lg transition-all flex items-center gap-2"
+                className="w-full sm:w-auto justify-center px-6 py-2.5 bg-gradient-to-r from-[#4285F4] to-indigo-600 hover:from-[#3367D6] hover:to-indigo-700 text-white rounded-xl font-black shadow-md hover:shadow-lg transition-all flex items-center gap-2 cursor-pointer"
               >
                 <Sparkles className="w-4 h-4" />
                 {editingFlyer ? 'Save Flyer Changes' : 'Publish Flyer Catalog'}

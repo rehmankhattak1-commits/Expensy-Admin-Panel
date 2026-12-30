@@ -80,7 +80,7 @@ export const MerchantSettings: React.FC = () => {
           <button
             type="submit"
             id="btn-save-merchant-settings"
-            className="px-6 py-2.5 bg-[#4285F4] hover:bg-[#3367D6] text-white text-xs font-bold rounded-xl transition-colors shadow-md flex items-center gap-2"
+            className="w-full sm:w-auto justify-center px-6 py-2.5 bg-[#4285F4] hover:bg-[#3367D6] text-white text-xs font-bold rounded-xl transition-colors shadow-md flex items-center gap-2 cursor-pointer"
           >
             <Save className="w-4 h-4" />
             Save Store Preferences

@@ -89,7 +89,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-64 flex flex-col text-white select-none border-r border-slate-800 transform transition-transform duration-200 ease-in-out lg:static lg:translate-x-0 lg:z-auto lg:flex-shrink-0 lg:transition-[width] ${
+        className={`fixed inset-y-0 left-0 z-50 w-64 max-w-[82vw] h-[100dvh] flex flex-col text-white select-none border-r border-slate-800 transform transition-transform duration-200 ease-in-out lg:static lg:max-w-none lg:translate-x-0 lg:z-auto lg:flex-shrink-0 lg:transition-[width] ${
           isMobileOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
         } ${isCollapsed ? 'lg:w-[76px]' : 'lg:w-64'}`}
         style={{ backgroundColor: '#0C152B' }}
@@ -202,7 +202,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </nav>
 
         {/* Quota / Status Card & Sign Out Footer */}
-        <div className={`p-4 border-t border-slate-800 mt-auto space-y-3 ${isCollapsed ? 'lg:p-2' : ''}`}>
+        <div className={`p-4 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-slate-800 mt-auto space-y-3 flex-shrink-0 ${isCollapsed ? 'lg:p-2' : ''}`}>
           <div className={`bg-black/15 rounded-lg p-3 text-xs border border-slate-800 ${isCollapsed ? 'lg:hidden' : ''}`}>
             <p className="text-slate-200 font-semibold mb-1">
               {role === 'super_admin' ? 'System Capacity' : 'Subscription Quota'}

@@ -899,13 +899,13 @@ export const MerchantsList: React.FC = () => {
                 <iframe
                   src={targetStore.paymentReceipt}
                   title="Payment Receipt PDF"
-                  className="w-full h-[65vh] rounded-xl border border-slate-200 bg-slate-50"
+                  className="w-full h-[60dvh] rounded-xl border border-slate-200 bg-slate-50"
                 />
               ) : (
                 <img
                   src={targetStore.paymentReceipt}
                   alt={targetStore.paymentReceiptName || 'Payment Receipt'}
-                  className="w-full max-h-[65vh] object-contain rounded-xl border border-slate-200 bg-slate-50"
+                  className="w-full max-h-[60dvh] object-contain rounded-xl border border-slate-200 bg-slate-50"
                 />
               )}
               <div className="flex justify-end gap-2">
@@ -1067,7 +1067,7 @@ export const MerchantsList: React.FC = () => {
               <p className="text-[10px] text-slate-400 font-medium">Provide these credentials to the supermarket owner to access their Merchant Portal.</p>
             </div>
 
-            <div className="grid grid-cols-3 gap-3 text-center">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 text-center">
               <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
                 <Store className="w-4 h-4 text-[#4285F4] mx-auto mb-1" />
                 <span className="text-[10px] text-slate-500">Stores</span>
@@ -1476,7 +1476,7 @@ export const MerchantsList: React.FC = () => {
                           </span>
                         )}
                       </div>
-                      <div className="grid grid-cols-3 gap-2.5 text-xs">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
                         {usageMetrics.map(item => {
                           const overLimit = item.used > item.limit;
                           return (
@@ -1611,18 +1611,18 @@ export const MerchantsList: React.FC = () => {
               </div>
             </div>
 
-            <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-2.5">
+            <div className="sticky -bottom-4 sm:-bottom-6 -mx-4 sm:-mx-6 px-4 sm:px-6 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom))] bg-white/95 backdrop-blur-xs border-t border-slate-200 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 z-10">
               <button
                 type="button"
                 onClick={() => setEditingMerchant(null)}
-                className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold cursor-pointer"
+                className="w-full sm:w-auto px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 id="btn-save-edit-merchant"
-                className="px-5 py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-semibold shadow-sm inline-flex items-center gap-1.5 cursor-pointer"
+                className="w-full sm:w-auto justify-center px-5 py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-semibold shadow-sm inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Save className="w-3.5 h-3.5" />
                 Save Changes

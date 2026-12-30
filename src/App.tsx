@@ -151,15 +151,17 @@ const MainContent: React.FC = () => {
         <Header onOpenMobileMenu={() => setIsMobileMenuOpen(true)} />
 
         {/* Scrollable Main Content Viewport */}
-        <div className="p-4 sm:p-6 lg:p-7 space-y-6 flex-1 overflow-y-auto overflow-x-hidden min-h-0">
-          {role === 'super_admin' ? renderSuperAdminView() : renderMerchantView()}
-        </div>
+        <div className="flex-1 overflow-y-auto overflow-x-hidden min-h-0 flex flex-col overscroll-contain">
+          <div className="p-3 sm:p-6 lg:p-7 pb-10 sm:pb-8 space-y-5 sm:space-y-6 flex-1 min-w-0">
+            {role === 'super_admin' ? renderSuperAdminView() : renderMerchantView()}
+          </div>
 
-        {/* Clean Minimal Footer */}
-        <footer className="h-10 bg-white border-t border-slate-200/80 flex items-center px-4 sm:px-6 lg:px-7 text-xs font-medium text-slate-500 justify-between flex-shrink-0">
-          <span className="truncate">© 2026 Xamate. All rights reserved.</span>
-          <span className="hidden sm:inline text-slate-400">Admin & Merchant Portal</span>
-        </footer>
+          {/* Clean Minimal Footer (scrolls naturally so bottom buttons stay unobstructed on mobile) */}
+          <footer className="py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-white border-t border-slate-200/80 flex items-center px-4 sm:px-6 lg:px-7 text-xs font-medium text-slate-500 justify-between flex-shrink-0 mt-auto">
+            <span className="truncate">© 2026 Xamate. All rights reserved.</span>
+            <span className="hidden sm:inline text-slate-400">Admin & Merchant Portal</span>
+          </footer>
+        </div>
       </main>
 
       <ToastNotifications />

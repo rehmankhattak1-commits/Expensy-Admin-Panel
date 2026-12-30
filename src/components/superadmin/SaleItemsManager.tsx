@@ -1034,19 +1034,19 @@ export const SaleItemsManager: React.FC<SaleItemsManagerProps> = ({ mode }) => {
                 )}
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+              <div className="sticky -bottom-4 sm:-bottom-6 -mx-4 sm:-mx-6 px-4 sm:px-6 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom))] bg-white/95 backdrop-blur-xs border-t border-slate-200 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 z-10">
                 <button
                   type="button"
                   id="btn-cancel-edit-sale-item"
                   onClick={() => setEditingItem(null)}
-                  className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl cursor-pointer transition-colors"
+                  className="w-full sm:w-auto px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl cursor-pointer transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   id="btn-save-edit-sale-item"
-                  className="px-5 py-2.5 bg-[#0D4F8B] hover:bg-[#0A3E6E] text-white font-bold rounded-xl shadow-sm cursor-pointer transition-colors flex items-center gap-1.5"
+                  className="w-full sm:w-auto justify-center px-5 py-2.5 bg-[#0D4F8B] hover:bg-[#0A3E6E] text-white font-bold rounded-xl shadow-sm cursor-pointer transition-colors flex items-center gap-1.5"
                 >
                   <Pencil className="w-3.5 h-3.5" />
                   Save Changes

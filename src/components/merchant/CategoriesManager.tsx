@@ -739,19 +739,19 @@ export const CategoriesManager: React.FC = () => {
             </div>
 
             {/* Modal Actions */}
-            <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-2">
+            <div className="sticky -bottom-4 sm:-bottom-6 -mx-4 sm:-mx-6 px-4 sm:px-6 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom))] bg-white/95 backdrop-blur-xs border-t border-slate-200 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2 z-10">
               <button
                 type="button"
                 id="btn-cancel-cat-modal"
                 onClick={() => setIsModalOpen(false)}
-                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold transition-all"
+                className="w-full sm:w-auto px-4 py-2.5 sm:py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold transition-all cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 id="btn-save-cat-modal"
-                className="px-6 py-2.5 bg-gradient-to-r from-[#4285F4] to-indigo-600 hover:from-[#3367D6] hover:to-indigo-700 text-white rounded-xl font-black shadow-md hover:shadow-lg transition-all flex items-center gap-2"
+                className="w-full sm:w-auto justify-center px-6 py-2.5 bg-gradient-to-r from-[#4285F4] to-indigo-600 hover:from-[#3367D6] hover:to-indigo-700 text-white rounded-xl font-black shadow-md hover:shadow-lg transition-all flex items-center gap-2 cursor-pointer"
               >
                 <Sparkles className="w-4 h-4" />
                 <span>{editingCategory ? 'Save Changes' : 'Create Category'}</span>

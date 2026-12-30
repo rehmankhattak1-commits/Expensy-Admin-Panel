@@ -95,11 +95,11 @@ export const BranchesManager: React.FC = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
       {/* Header */}
-      <div className="flex items-center justify-between pb-4 border-b border-slate-200">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            <GitBranch className="w-6 h-6 text-[#4285F4]" />
-            Store Branches
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200">
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+            <GitBranch className="w-5 h-5 sm:w-6 sm:h-6 text-[#4285F4] shrink-0" />
+            <span>Store Branches</span>
           </h1>
           <p className="text-xs text-slate-500 mt-1">
             Merchant Responsibility: Add and manage physical or digital store branch locations.
@@ -108,7 +108,7 @@ export const BranchesManager: React.FC = () => {
         <button
           id="btn-add-branch-trigger"
           onClick={handleOpenAdd}
-          className="px-4 py-2 bg-[#4285F4] hover:bg-[#3367D6] text-white text-xs font-bold rounded-xl transition-colors shadow-md flex items-center gap-2"
+          className="w-full sm:w-auto justify-center px-4 py-2.5 sm:py-2 bg-[#4285F4] hover:bg-[#3367D6] text-white text-xs font-bold rounded-xl transition-colors shadow-md flex items-center gap-2 shrink-0"
         >
           <Plus className="w-4 h-4" />
           Add Branch
@@ -324,7 +324,7 @@ export const BranchesManager: React.FC = () => {
               </select>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">City *</label>
                 <input
@@ -370,7 +370,7 @@ export const BranchesManager: React.FC = () => {
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Branch Manager Name</label>
                 <input
@@ -395,19 +395,19 @@ export const BranchesManager: React.FC = () => {
               </div>
             </div>
 
-            <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
+            <div className="pt-3 border-t border-slate-100 flex flex-col-reverse sm:flex-row justify-end gap-2">
               <button
                 type="button"
                 id="btn-cancel-branch-modal"
                 onClick={() => setIsModalOpen(false)}
-                className="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl font-semibold"
+                className="w-full sm:w-auto px-4 py-2.5 sm:py-2 bg-slate-100 text-slate-700 rounded-xl font-semibold"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 id="btn-save-branch-modal"
-                className="px-5 py-2 bg-[#4285F4] text-white rounded-xl font-bold hover:bg-[#3367D6] shadow-xs"
+                className="w-full sm:w-auto px-5 py-2.5 sm:py-2 bg-[#4285F4] text-white rounded-xl font-bold hover:bg-[#3367D6] shadow-xs"
               >
                 {editingBranch ? 'Save Changes' : 'Create Branch'}
               </button>

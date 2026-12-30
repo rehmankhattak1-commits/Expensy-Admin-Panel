@@ -901,24 +901,24 @@ export const AddMerchantView: React.FC = () => {
         </div>
 
         {/* Action Buttons matching standard perfectly */}
-        <div className="pt-5 border-t border-slate-100 flex items-center justify-between">
+        <div className="pt-5 border-t border-slate-100 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
           <button
             type="button"
             id="btn-cancel-merchant"
             onClick={() => setActiveNav('merchants')}
-            className="px-5 py-2.5 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-black rounded-xl transition-all shadow-2xs flex items-center gap-2 cursor-pointer"
+            className="w-full sm:w-auto justify-center px-5 py-2.5 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-black rounded-xl transition-all shadow-2xs flex items-center gap-2 cursor-pointer"
           >
             <X className="w-4 h-4" />
             Cancel
           </button>
           
-          <div className="flex items-center gap-3">
+          <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3">
             <button
               type="button"
               onClick={() => {
                 addToast('success', 'Form draft has been successfully stored.');
               }}
-              className="px-5 py-2.5 bg-slate-50 border border-slate-200 text-slate-600 hover:bg-slate-100 text-xs font-black rounded-xl transition-all shadow-2xs flex items-center gap-2 cursor-pointer"
+              className="w-full sm:w-auto justify-center px-5 py-2.5 bg-slate-50 border border-slate-200 text-slate-600 hover:bg-slate-100 text-xs font-black rounded-xl transition-all shadow-2xs flex items-center gap-2 cursor-pointer"
             >
               <Save className="w-4 h-4" />
               Save as Draft
@@ -926,7 +926,7 @@ export const AddMerchantView: React.FC = () => {
             <button
               type="submit"
               id="btn-submit-merchant"
-              className="px-6 py-2.5 bg-[#1E62EC] hover:bg-blue-700 text-white text-xs font-black rounded-xl transition-all shadow-md flex items-center gap-2 cursor-pointer"
+              className="w-full sm:w-auto justify-center px-6 py-2.5 bg-[#1E62EC] hover:bg-blue-700 text-white text-xs font-black rounded-xl transition-all shadow-md flex items-center gap-2 cursor-pointer"
             >
               <Check className="w-4 h-4" />
               Save Merchant
