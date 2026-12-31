@@ -1,8 +1,14 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { TourOperator, TourPackage } from '../../types';
+import { PaymentRecord, PaymentStatus, TourItinerary, TourOperator, TourOperatorPlanTier, TourPackage } from '../../types';
 import { CURRENCIES } from '../../data/currencies';
+import { TOUR_OPERATOR_PLANS, getTourPlanByTier, addMonthsToDate } from '../../data/tourPlans';
 import { Modal } from '../common/Modal';
+import {
+  TourItineraryEditor,
+  createEmptyItinerary,
+  normalizeItineraryForSave,
+} from './TourItineraryEditor';
 import {
   Compass,
   Plus,
@@ -23,6 +29,11 @@ import {
   Image as ImageIcon,
   ShieldCheck,
   Ban,
+  RefreshCw,
+  Route,
+  Crown,
+  Calendar,
+  Check,
 } from 'lucide-react';
 
 interface TourPackagesManagerProps {
@@ -40,6 +51,7 @@ interface PackageFormState {
   currency: string;
   seatsTotal: string;
   status: 'active' | 'inactive';
+  itinerary: TourItinerary;
 }
 
 const DEFAULT_TOUR_IMAGE =
@@ -56,6 +68,8 @@ export const TourPackagesManager: React.FC<TourPackagesManagerProps> = ({ mode }
     deleteTourPackage,
     approveTourOperator,
     rejectTourOperator,
+    updateTourOperator,
+    refreshTourOperators,
     addToast,
   } = useApp();
 
@@ -63,7 +77,34 @@ export const TourPackagesManager: React.FC<TourPackagesManagerProps> = ({ mode }
   const isApprovedOperator =
     isSuperAdmin || (activeTourOperator?.approvalStatus === 'approved' && activeTourOperator?.status !== 'rejected');
 
-  const [activeTab, setActiveTab] = useState<'packages' | 'operators'>('packages');
+  const pendingOperatorsCount = useMemo(
+    () => tourOperators.filter(op => op.approvalStatus === 'pending').length,
+    [tourOperators]
+  );
+
+  const [activeTab, setActiveTab] = useState<'packages' | 'operators'>(() =>
+    isSuperAdmin && tourOperators.some(op => op.approvalStatus === 'pending') ? 'operators' : 'packages'
+  );
+  const autoOpenedOperatorsRef = useRef(
+    isSuperAdmin && tourOperators.some(op => op.approvalStatus === 'pending')
+  );
+  const [isSyncingOperators, setIsSyncingOperators] = useState(false);
+
+  useEffect(() => {
+    if (isSuperAdmin && pendingOperatorsCount > 0 && !autoOpenedOperatorsRef.current) {
+      autoOpenedOperatorsRef.current = true;
+      setActiveTab('operators');
+    }
+  }, [isSuperAdmin, pendingOperatorsCount]);
+
+  const handleSyncOperators = async () => {
+    setIsSyncingOperators(true);
+    try {
+      await refreshTourOperators(true);
+    } finally {
+      setIsSyncingOperators(false);
+    }
+  };
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const [operatorFilter, setOperatorFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
@@ -82,6 +123,7 @@ export const TourPackagesManager: React.FC<TourPackagesManagerProps> = ({ mode }
     currency: settings.currencyCode || 'USD',
     seatsTotal: '20',
     status: 'active',
+    itinerary: createEmptyItinerary(),
   });
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -92,10 +134,45 @@ export const TourPackagesManager: React.FC<TourPackagesManagerProps> = ({ mode }
   const [rejectingOperator, setRejectingOperator] = useState<TourOperator | null>(null);
   const [rejectionReason, setRejectionReason] = useState('');
 
-  const pendingOperatorsCount = useMemo(
-    () => tourOperators.filter(op => op.approvalStatus === 'pending').length,
-    [tourOperators]
-  );
+  // Edit Operator Package Modal (Super Admin — 6-Month & 1-Year only)
+  const [pkgEditingOperator, setPkgEditingOperator] = useState<TourOperator | null>(null);
+  const [opPkgPlan, setOpPkgPlan] = useState<TourOperatorPlanTier>('1-Year Package');
+  const [opPkgStart, setOpPkgStart] = useState<string>('');
+  const [opPkgEnd, setOpPkgEnd] = useState<string>('');
+  const [opPkgPaid, setOpPkgPaid] = useState<number>(0);
+  const [opPkgDue, setOpPkgDue] = useState<number>(0);
+  const [opPkgPaymentStatus, setOpPkgPaymentStatus] = useState<PaymentStatus>('Paid');
+  const [opPkgPaymentMethod, setOpPkgPaymentMethod] = useState<PaymentRecord['paymentMethod']>('Cash');
+
+  const openOperatorPackageModal = (op: TourOperator) => {
+    const today = new Date().toISOString().split('T')[0];
+    const plan = getTourPlanByTier(op.subscriptionPlan);
+    const start = op.subscriptionStart || op.createdAt || today;
+    const end = op.subscriptionEnd || addMonthsToDate(start, plan.durationMonths);
+    setPkgEditingOperator(op);
+    setOpPkgPlan(plan.name);
+    setOpPkgStart(start);
+    setOpPkgEnd(end);
+    setOpPkgPaid(Number.isFinite(Number(op.paidAmount)) ? Number(op.paidAmount) : plan.price);
+    setOpPkgDue(Number.isFinite(Number(op.dueAmount)) ? Number(op.dueAmount) : 0);
+    setOpPkgPaymentStatus(op.paymentStatus || ((Number(op.dueAmount) || 0) > 0 ? 'Due' : 'Paid'));
+    setOpPkgPaymentMethod(op.paymentMethod || 'Cash');
+  };
+
+  const handleSaveOperatorPackage = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pkgEditingOperator) return;
+    updateTourOperator(pkgEditingOperator.id, {
+      subscriptionPlan: opPkgPlan,
+      subscriptionStart: opPkgStart,
+      subscriptionEnd: opPkgEnd,
+      paidAmount: Number.isFinite(opPkgPaid) ? opPkgPaid : 0,
+      dueAmount: Number.isFinite(opPkgDue) ? opPkgDue : 0,
+      paymentStatus: opPkgPaymentStatus,
+      paymentMethod: opPkgPaymentMethod,
+    });
+    setPkgEditingOperator(null);
+  };
 
   // Filter packages visible for the active role
   const scopedPackages = useMemo(() => {
@@ -166,6 +243,7 @@ export const TourPackagesManager: React.FC<TourPackagesManagerProps> = ({ mode }
       currency: settings.currencyCode || 'USD',
       seatsTotal: '20',
       status: 'active',
+      itinerary: createEmptyItinerary(),
     });
     setIsFormOpen(true);
   };
@@ -174,15 +252,35 @@ export const TourPackagesManager: React.FC<TourPackagesManagerProps> = ({ mode }
     setEditingPkg(pkg);
     setFormState({
       operatorId: pkg.operatorId || '',
-      operatorName: pkg.operatorName,
-      title: pkg.title,
-      city: pkg.city,
-      duration: pkg.duration,
+      operatorName: pkg.operatorName || '',
+      title: pkg.title || '',
+      city: pkg.city || '',
+      duration: pkg.duration || '',
       image: pkg.image || '',
       pricePerPerson: String(pkg.pricePerPerson ?? ''),
       currency: pkg.currency || settings.currencyCode || 'USD',
       seatsTotal: String(pkg.seatsTotal ?? ''),
-      status: pkg.status,
+      status: pkg.status || 'active',
+      itinerary: pkg.itinerary
+        ? {
+            tour_title: pkg.itinerary.tour_title || '',
+            total_duration: pkg.itinerary.total_duration || '',
+            starting_point: pkg.itinerary.starting_point || '',
+            itinerary_stops: (pkg.itinerary.itinerary_stops || []).map((s, idx) => ({
+              ...s,
+              stop_number: idx + 1,
+              location_name: s.location_name || '',
+              duration: s.duration || '',
+              description: s.description || '',
+              admission: s.admission || '',
+              meal: s.meal || '',
+              type: s.type || 'Stop',
+            })),
+            return_point: pkg.itinerary.return_point || '',
+            included: [...(pkg.itinerary.included || [])],
+            not_included: [...(pkg.itinerary.not_included || [])],
+          }
+        : createEmptyItinerary(),
     });
     setIsFormOpen(true);
   };
@@ -238,6 +336,8 @@ export const TourPackagesManager: React.FC<TourPackagesManagerProps> = ({ mode }
         ? tourOperators.find(o => o.id === formState.operatorId)
         : undefined;
 
+    const normalizedItinerary = normalizeItineraryForSave(formState.itinerary, title, duration);
+
     const payload = {
       operatorId: isSuperAdmin
         ? matchedOp?.id || formState.operatorId || undefined
@@ -251,6 +351,7 @@ export const TourPackagesManager: React.FC<TourPackagesManagerProps> = ({ mode }
       currency: formState.currency || 'USD',
       seatsTotal: seats,
       status: formState.status,
+      itinerary: normalizedItinerary,
     };
 
     if (editingPkg) {
@@ -321,14 +422,25 @@ export const TourPackagesManager: React.FC<TourPackagesManagerProps> = ({ mode }
 
       {/* Tour Operator Approval Gate Banner */}
       {!isSuperAdmin && activeTourOperator?.approvalStatus === 'pending' && (
-        <div className="p-4 sm:p-5 rounded-2xl bg-amber-50 border border-amber-200 flex items-start gap-3">
-          <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-          <div className="min-w-0 space-y-1">
-            <h3 className="text-sm font-bold text-amber-900">Pending Super Admin Approval</h3>
-            <p className="text-xs sm:text-sm text-amber-800 leading-relaxed">
-              Your Tour Operator account (<span className="font-semibold">{activeTourOperator.operatorName}</span>) is currently awaiting review by the Super Admin. Once approved, you will be able to add and publish tour packages.
-            </p>
+        <div className="p-4 sm:p-5 rounded-2xl bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3 min-w-0">
+            <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+            <div className="min-w-0 space-y-1">
+              <h3 className="text-sm font-bold text-amber-900">Pending Super Admin Approval</h3>
+              <p className="text-xs sm:text-sm text-amber-800 leading-relaxed">
+                Your Tour Operator account (<span className="font-semibold">{activeTourOperator.operatorName}</span>) is currently awaiting review by the Super Admin. Once approved, you will be able to add and publish tour packages.
+              </p>
+            </div>
           </div>
+          <button
+            type="button"
+            onClick={handleSyncOperators}
+            disabled={isSyncingOperators}
+            className="w-full sm:w-auto px-3.5 py-2 rounded-xl bg-white hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold flex items-center justify-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-60"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isSyncingOperators ? 'animate-spin' : ''}`} />
+            Check Status
+          </button>
         </div>
       )}
 
@@ -341,6 +453,50 @@ export const TourPackagesManager: React.FC<TourPackagesManagerProps> = ({ mode }
               Your Tour Operator application was rejected.
               {activeTourOperator.rejectionReason ? ` Reason: ${activeTourOperator.rejectionReason}` : ''}
             </p>
+          </div>
+        </div>
+      )}
+
+      {/* Tour Operator Active Package Summary (6-Month / 1-Year only) */}
+      {!isSuperAdmin && activeTourOperator && (
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="p-2.5 rounded-xl bg-purple-50 text-purple-600 border border-purple-100 shrink-0">
+              <Crown className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-sm font-bold text-slate-900">
+                  {activeTourOperator.subscriptionPlan || '6-Month Package'}
+                </span>
+                <span
+                  className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${
+                    activeTourOperator.paymentStatus === 'Paid'
+                      ? 'bg-emerald-100 text-emerald-700'
+                      : activeTourOperator.paymentStatus === 'Due' || activeTourOperator.paymentStatus === 'Overdue'
+                        ? 'bg-rose-100 text-rose-700'
+                        : 'bg-amber-100 text-amber-800'
+                  }`}
+                >
+                  {activeTourOperator.paymentStatus || 'Pending'}
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
+                <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                {activeTourOperator.subscriptionStart || activeTourOperator.createdAt}
+                <span>→</span>
+                <span className="font-semibold text-slate-700">
+                  {activeTourOperator.subscriptionEnd ||
+                    addMonthsToDate(
+                      activeTourOperator.subscriptionStart || activeTourOperator.createdAt,
+                      getTourPlanByTier(activeTourOperator.subscriptionPlan).durationMonths
+                    )}
+                </span>
+              </p>
+            </div>
+          </div>
+          <div className="text-xs text-slate-500 sm:text-right shrink-0">
+            Available plans: <span className="font-semibold text-slate-700">6 Months &amp; 1 Year</span>
           </div>
         </div>
       )}
@@ -385,6 +541,37 @@ export const TourPackagesManager: React.FC<TourPackagesManagerProps> = ({ mode }
       {/* Packages Tab */}
       {activeTab === 'packages' && (
         <>
+          {isSuperAdmin && pendingOperatorsCount > 0 && (
+            <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start sm:items-center gap-3 min-w-0">
+                <div className="p-2 bg-amber-500 text-white rounded-xl shrink-0">
+                  <ShieldCheck className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-amber-950">
+                    {pendingOperatorsCount} Tour Operator{pendingOperatorsCount === 1 ? '' : 's'} Pending Approval
+                  </h3>
+                  <p className="text-xs text-amber-800 truncate">
+                    {tourOperators
+                      .filter(op => op.approvalStatus === 'pending')
+                      .map(op => op.operatorName)
+                      .join(', ')}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setOperatorFilter('pending');
+                  setActiveTab('operators');
+                }}
+                className="w-full sm:w-auto px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold cursor-pointer shrink-0"
+              >
+                Review Approvals
+              </button>
+            </div>
+          )}
+
           {/* Stats Summary */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs">
@@ -519,6 +706,17 @@ export const TourPackagesManager: React.FC<TourPackagesManagerProps> = ({ mode }
                       </div>
                     </div>
 
+                    {pkg.itinerary && (pkg.itinerary.itinerary_stops?.length > 0 || pkg.itinerary.starting_point) && (
+                      <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-50/80 border border-blue-100 text-[11px] font-medium text-blue-800 min-w-0">
+                        <Route className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                        <span className="truncate">
+                          {pkg.itinerary.itinerary_stops?.length || 0} stop{(pkg.itinerary.itinerary_stops?.length || 0) === 1 ? '' : 's'}
+                          {pkg.itinerary.total_duration ? ` • ${pkg.itinerary.total_duration}` : ''}
+                          {pkg.itinerary.starting_point ? ` • ${pkg.itinerary.starting_point}` : ''}
+                        </span>
+                      </div>
+                    )}
+
                     <div className="pt-3 mt-auto border-t border-slate-100 flex items-center gap-2">
                       <button
                         type="button"
@@ -587,6 +785,16 @@ export const TourPackagesManager: React.FC<TourPackagesManagerProps> = ({ mode }
                 </button>
               ))}
             </div>
+            <button
+              id="btn-sync-tour-operators"
+              type="button"
+              onClick={handleSyncOperators}
+              disabled={isSyncingOperators}
+              className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-60"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isSyncingOperators ? 'animate-spin' : ''}`} />
+              Sync
+            </button>
           </div>
 
           {filteredOperators.length === 0 ? (
@@ -647,6 +855,34 @@ export const TourPackagesManager: React.FC<TourPackagesManagerProps> = ({ mode }
                       )}
                     </div>
 
+                    {/* Subscription Package Info (6-Month / 1-Year only) */}
+                    <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Crown className="w-3.5 h-3.5 text-purple-600 shrink-0" />
+                        <div className="min-w-0">
+                          <div className="font-bold text-slate-800 truncate">
+                            {op.subscriptionPlan || 'Not Assigned'}
+                          </div>
+                          {op.subscriptionEnd && (
+                            <div className="text-[11px] text-slate-500 truncate">
+                              Valid till {op.subscriptionEnd}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      <span
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase shrink-0 ${
+                          op.paymentStatus === 'Paid'
+                            ? 'bg-emerald-100 text-emerald-700'
+                            : op.paymentStatus === 'Due' || op.paymentStatus === 'Overdue'
+                              ? 'bg-rose-100 text-rose-700'
+                              : 'bg-amber-100 text-amber-800'
+                        }`}
+                      >
+                        {op.paymentStatus || 'Pending'}
+                      </span>
+                    </div>
+
                     {op.approvalStatus === 'rejected' && op.rejectionReason && (
                       <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-100 text-xs text-rose-700">
                         Reason: {op.rejectionReason}
@@ -654,6 +890,14 @@ export const TourPackagesManager: React.FC<TourPackagesManagerProps> = ({ mode }
                     )}
 
                     <div className="pt-3 mt-auto border-t border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openOperatorPackageModal(op)}
+                        className="py-2 px-3 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-700 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+                      >
+                        <Crown className="w-3.5 h-3.5" />
+                        Package
+                      </button>
                       {op.approvalStatus !== 'approved' && (
                         <button
                           type="button"
@@ -694,7 +938,7 @@ export const TourPackagesManager: React.FC<TourPackagesManagerProps> = ({ mode }
         subtitle="Package details sync to admin_tour_packages and panel state"
         maxWidth="lg"
       >
-        <form onSubmit={handleFormSubmit} className="space-y-4">
+        <form key={editingPkg?.id || 'new-tour'} onSubmit={handleFormSubmit} className="space-y-4">
           {isSuperAdmin && tourOperators.length > 0 && (
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -906,7 +1150,15 @@ export const TourPackagesManager: React.FC<TourPackagesManagerProps> = ({ mode }
             )}
           </div>
 
-          <div className="sticky -bottom-4 sm:-bottom-6 bg-white pt-3 pb-1 border-t border-slate-100 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+          {/* Tour Itinerary Section */}
+          <TourItineraryEditor
+            value={formState.itinerary}
+            onChange={itinerary => setFormState(prev => ({ ...prev, itinerary }))}
+            fallbackTitle={formState.title}
+            fallbackDuration={formState.duration}
+          />
+
+          <div className="sticky -bottom-4 sm:-bottom-6 z-10 bg-white pt-3 pb-3 sm:pb-2 border-t border-slate-100 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
             <button
               type="button"
               onClick={() => setIsFormOpen(false)}
@@ -991,6 +1243,143 @@ export const TourPackagesManager: React.FC<TourPackagesManagerProps> = ({ mode }
               className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold cursor-pointer"
             >
               Confirm Reject
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Edit Tour Operator Package Modal (Only 6-Month & 1-Year) */}
+      <Modal
+        isOpen={!!pkgEditingOperator}
+        onClose={() => setPkgEditingOperator(null)}
+        title="Tour Operator Package"
+        subtitle={pkgEditingOperator?.operatorName || ''}
+        maxWidth="md"
+      >
+        <form key={pkgEditingOperator?.id || 'op-pkg'} onSubmit={handleSaveOperatorPackage} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {TOUR_OPERATOR_PLANS.map(plan => {
+              const selected = opPkgPlan === plan.name;
+              return (
+                <button
+                  key={plan.id}
+                  type="button"
+                  onClick={() => {
+                    setOpPkgPlan(plan.name);
+                    setOpPkgPaid(plan.price);
+                    setOpPkgDue(0);
+                    setOpPkgPaymentStatus('Paid');
+                    if (opPkgStart) {
+                      setOpPkgEnd(addMonthsToDate(opPkgStart, plan.durationMonths));
+                    }
+                  }}
+                  className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+                    selected
+                      ? 'border-[#2563EB] bg-blue-50/70 ring-2 ring-[#2563EB]/20'
+                      : 'border-slate-200 bg-white hover:border-slate-300'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-slate-900">{plan.name}</span>
+                    {selected && <Check className="w-4 h-4 text-[#2563EB] shrink-0" />}
+                  </div>
+                  <div className="text-lg font-black text-slate-950 mt-1">
+                    {getCurrencySymbol(pkgEditingOperator?.currency || settings.currencyCode || 'USD')}{plan.price}
+                    <span className="text-[11px] font-medium text-slate-500"> / {plan.durationLabel}</span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Start Date</label>
+              <input
+                type="date"
+                value={opPkgStart}
+                onChange={e => {
+                  const next = e.target.value;
+                  setOpPkgStart(next);
+                  if (next) {
+                    setOpPkgEnd(addMonthsToDate(next, getTourPlanByTier(opPkgPlan).durationMonths));
+                  }
+                }}
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Expiry Date</label>
+              <input
+                type="date"
+                value={opPkgEnd}
+                onChange={e => setOpPkgEnd(e.target.value)}
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Paid Amount</label>
+              <input
+                type="number"
+                min="0"
+                value={Number.isFinite(opPkgPaid) ? opPkgPaid : 0}
+                onChange={e => setOpPkgPaid(Number(e.target.value) || 0)}
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Due Amount</label>
+              <input
+                type="number"
+                min="0"
+                value={Number.isFinite(opPkgDue) ? opPkgDue : 0}
+                onChange={e => setOpPkgDue(Number(e.target.value) || 0)}
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Payment Status</label>
+              <select
+                value={opPkgPaymentStatus}
+                onChange={e => setOpPkgPaymentStatus(e.target.value as PaymentStatus)}
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500"
+              >
+                <option value="Paid">Paid</option>
+                <option value="Pending">Pending</option>
+                <option value="Due">Due</option>
+                <option value="Overdue">Overdue</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Payment Method</label>
+              <select
+                value={opPkgPaymentMethod}
+                onChange={e => setOpPkgPaymentMethod(e.target.value as PaymentRecord['paymentMethod'])}
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500"
+              >
+                <option value="Cash">Cash</option>
+                <option value="Bank Transfer">Bank Transfer</option>
+                <option value="Credit Card">Credit Card</option>
+                <option value="Stripe">Stripe</option>
+                <option value="PayPal">PayPal</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2 border-t border-slate-100">
+            <button
+              type="button"
+              onClick={() => setPkgEditingOperator(null)}
+              className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              id="btn-save-operator-package"
+              className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold cursor-pointer"
+            >
+              Save Package
             </button>
           </div>
         </form>

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import {
   AuthUser,
   UserRole,
@@ -112,7 +112,7 @@ async function syncAdminTables(state: any) {
     ['admin_flyers', rows(state.flyers, { merchantId: 'merchant_id', storeId: 'store_id', branchIds: 'branch_ids', title: 'title', image: 'image', images: 'images', categoryId: 'category_id', offerDetails: 'offer_details', discountPercentage: 'discount_percentage', couponCode: 'coupon_code', startDate: 'start_date', expiryDate: 'expiry_date', status: 'status', viewsCount: 'views_count', sharesCount: 'shares_count' })],
     ['admin_offer_banners', rows(state.offerBanners, { merchantId: 'merchant_id', storeId: 'store_id', title: 'title', subtitle: 'subtitle', imageUrl: 'image_url', targetFlyerId: 'target_flyer_id', priority: 'priority', status: 'status', startDate: 'start_date', expiryDate: 'expiry_date' })],
     ['sale_items', rows(state.saleItems, { storeId: 'store_id', merchantId: 'merchant_id', name: 'name', oldPrice: 'old_price', newPrice: 'new_price', kind: 'kind', endsAt: 'ends_at', imageUrl: 'image_url', status: 'status' })],
-    ['admin_tour_packages', rows(state.tourPackages, { operatorId: 'operator_id', operatorName: 'operator_name', title: 'title', city: 'city', duration: 'duration', image: 'image', pricePerPerson: 'price_per_person', currency: 'currency', seatsTotal: 'seats_total', status: 'status', createdAt: 'created_at' })],
+    ['admin_tour_packages', rows(state.tourPackages, { operatorId: 'operator_id', operatorName: 'operator_name', title: 'title', city: 'city', duration: 'duration', image: 'image', pricePerPerson: 'price_per_person', currency: 'currency', seatsTotal: 'seats_total', status: 'status', createdAt: 'created_at', itinerary: 'itinerary' })],
     ['admin_coupons', rows(state.coupons, { merchantId: 'merchant_id', code: 'code', title: 'title', discountType: 'discount_type', discountValue: 'discount_value', minPurchaseAmount: 'min_purchase_amount', maxDiscountAmount: 'max_discount_amount', validFrom: 'valid_from', validUntil: 'valid_until', usageLimit: 'usage_limit', timesUsed: 'times_used', branchIds: 'branch_ids', status: 'status' })],
     ['merchant_payments', rows(state.payments, { merchantId: 'merchant_id', merchantName: 'merchant_name', branchId: 'branch_id', branchName: 'branch_name', amount: 'amount', paymentDate: 'payment_date', paymentMethod: 'payment_method', invoiceNumber: 'invoice_number', status: 'status', notes: 'notes' })],
     ['admin_notifications', rows(state.notifications, { title: 'title', message: 'message', timestamp: 'timestamp', type: 'type', read: 'is_read', roleTarget: 'role_target', merchantId: 'merchant_id' })],
@@ -121,11 +121,19 @@ async function syncAdminTables(state: any) {
   for (const [table, data] of jobs) {
     if (!data.length) continue;
     try {
-      await fetch(`${SUPABASE_URL}/rest/v1/${table}?on_conflict=id`, {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/${table}?on_conflict=id`, {
         method: 'POST',
         headers: { ...headers, Prefer: 'resolution=merge-duplicates,return=minimal' },
         body: JSON.stringify(data),
       });
+      if (!res.ok && table === 'admin_tour_packages' && res.status === 400) {
+        const coreData = data.map(({ itinerary: _omit, ...rest }) => rest);
+        await fetch(`${SUPABASE_URL}/rest/v1/${table}?on_conflict=id`, {
+          method: 'POST',
+          headers: { ...headers, Prefer: 'resolution=merge-duplicates,return=minimal' },
+          body: JSON.stringify(coreData),
+        });
+      }
     } catch {}
   }
 }
@@ -179,7 +187,7 @@ async function patchTourBookingStatusInDb(id: string, status: TourBooking['statu
 }
 
 let saveTimer: any = null;
-function saveAdminState(state: any) {
+function saveAdminState(state: any, delayMs = 800) {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
     try {
@@ -192,7 +200,27 @@ function saveAdminState(state: any) {
         await syncAdminTables(state);
       }
     } catch {}
-  }, 800);
+  }, delayMs);
+}
+
+function mergeTourOperators(remoteList: TourOperator[], localList: TourOperator[], preferRemote = true): TourOperator[] {
+  const byId = new Map<string, TourOperator>();
+  if (preferRemote) {
+    for (const op of localList) {
+      if (op?.id) byId.set(op.id, op);
+    }
+    for (const op of remoteList) {
+      if (op?.id) byId.set(op.id, op);
+    }
+  } else {
+    for (const op of remoteList) {
+      if (op?.id) byId.set(op.id, op);
+    }
+    for (const op of localList) {
+      if (op?.id) byId.set(op.id, op);
+    }
+  }
+  return Array.from(byId.values()).sort((a, b) => (b.id > a.id ? 1 : -1));
 }
 
 import { detectLocalCurrencySync, detectCountryCurrencyAsync, formatMoney } from '../utils/geoCurrency';
@@ -296,6 +324,7 @@ interface AppContextType {
   deleteTourPackage: (id: string) => void;
   updateTourBookingStatus: (id: string, status: TourBooking['status']) => void;
   refreshTourBookings: () => Promise<void>;
+  refreshTourOperators: (showToast?: boolean) => Promise<void>;
   
   // Helpers & Utility
   addToast: (type: ToastMessage['type'], message: string) => void;
@@ -479,9 +508,59 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Supabase: load Admin Panel data from the same database as the app
   const [supabaseLoaded, setSupabaseLoaded] = useState(false);
+  const lastLocalMutationRef = useRef<number>(0);
+  const skipNextRemoteSaveRef = useRef<boolean>(false);
+  const urgentSaveRef = useRef<boolean>(false);
+
+  const syncTourOperatorsFromRemote = useCallback(async (showToast = false) => {
+    if (Date.now() - lastLocalMutationRef.current < 2500) {
+      if (showToast) {
+        addToast('info', 'Tour operator list is up to date.');
+      }
+      return;
+    }
+    const remote = await loadAdminState();
+    if (!remote) {
+      if (showToast) {
+        addToast('warning', 'Could not reach database to sync tour operators.');
+      }
+      return;
+    }
+    let changed = false;
+    if (Array.isArray(remote.tourOperators)) {
+      setTourOperators(prev => {
+        const merged = mergeTourOperators(remote.tourOperators, prev, true);
+        if (JSON.stringify(merged) !== JSON.stringify(prev)) {
+          skipNextRemoteSaveRef.current = true;
+          changed = true;
+          return merged;
+        }
+        return prev;
+      });
+    }
+    if (Array.isArray(remote.tourPackages)) {
+      setTourPackages(prev => {
+        if (JSON.stringify(remote.tourPackages) !== JSON.stringify(prev)) {
+          skipNextRemoteSaveRef.current = true;
+          changed = true;
+          return remote.tourPackages;
+        }
+        return prev;
+      });
+    }
+    if (showToast) {
+      const count = Array.isArray(remote.tourOperators) ? remote.tourOperators.length : 0;
+      const pending = Array.isArray(remote.tourOperators)
+        ? remote.tourOperators.filter((op: TourOperator) => op.approvalStatus === 'pending').length
+        : 0;
+      addToast('success', changed ? `Synced ${count} tour operator(s) (${pending} pending).` : `Up to date — ${count} tour operator(s) (${pending} pending).`);
+    }
+  }, []);
+
   useEffect(() => {
     loadAdminState().then((remote) => {
       if (remote) {
+        skipNextRemoteSaveRef.current = true;
         if (remote.plans) setPlans(remote.plans);
         if (remote.merchants) setMerchants(remote.merchants);
         if (remote.stores) setStores(remote.stores);
@@ -510,7 +589,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           });
         }
         if (remote.concernReports) setConcernReports(remote.concernReports);
-        if (Array.isArray(remote.tourOperators)) setTourOperators(remote.tourOperators);
+        if (Array.isArray(remote.tourOperators)) {
+          setTourOperators(prev => mergeTourOperators(remote.tourOperators, prev, Date.now() - lastLocalMutationRef.current >= 2500));
+        }
         if (Array.isArray(remote.tourPackages)) setTourPackages(remote.tourPackages);
         if (Array.isArray(remote.tourBookings)) setTourBookings(remote.tourBookings);
       }
@@ -523,10 +604,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   }, []);
 
+  // Keep Tour Operators & approvals live across tabs/devices without manual refresh
+  useEffect(() => {
+    if (!supabaseLoaded) return;
+    const handleSync = () => {
+      if (document.visibilityState === 'visible') {
+        void syncTourOperatorsFromRemote(false);
+      }
+    };
+    const interval = setInterval(handleSync, 12000);
+    window.addEventListener('focus', handleSync);
+    document.addEventListener('visibilitychange', handleSync);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', handleSync);
+      document.removeEventListener('visibilitychange', handleSync);
+    };
+  }, [supabaseLoaded, syncTourOperatorsFromRemote]);
+
   // Supabase: save every Admin Panel change to the database
   useEffect(() => {
     if (!supabaseLoaded) return;
-    saveAdminState({ plans, merchants, stores, branches, categories, flyers, offerBanners, saleItems, coupons, payments, notifications, settings, concernReports, tourOperators, tourPackages, tourBookings });
+    if (skipNextRemoteSaveRef.current) {
+      skipNextRemoteSaveRef.current = false;
+      return;
+    }
+    const delay = urgentSaveRef.current ? 80 : 800;
+    urgentSaveRef.current = false;
+    saveAdminState({ plans, merchants, stores, branches, categories, flyers, offerBanners, saleItems, coupons, payments, notifications, settings, concernReports, tourOperators, tourPackages, tourBookings }, delay);
   }, [supabaseLoaded, plans, merchants, stores, branches, categories, flyers, offerBanners, saleItems, coupons, payments, notifications, settings, concernReports, tourOperators, tourPackages, tourBookings]);
 
   // Sync state to local storage
@@ -1198,6 +1303,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       approvalStatus: opData.approvalStatus ?? 'pending',
       createdAt: today,
     };
+    lastLocalMutationRef.current = Date.now();
+    urgentSaveRef.current = true;
     setTourOperators(prev => [op, ...prev]);
 
     const notif: AppNotification = {
@@ -1215,6 +1322,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateTourOperator = (id: string, updates: Partial<TourOperator>) => {
+    lastLocalMutationRef.current = Date.now();
+    urgentSaveRef.current = true;
     setTourOperators(prev => prev.map(op => (op.id === id ? { ...op, ...updates } : op)));
     addToast('success', 'Tour Operator updated.');
   };
@@ -1222,6 +1331,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const approveTourOperator = (id: string) => {
     const target = tourOperators.find(op => op.id === id);
     if (!target) return;
+    lastLocalMutationRef.current = Date.now();
+    urgentSaveRef.current = true;
     setTourOperators(prev =>
       prev.map(op =>
         op.id === id
@@ -1236,6 +1347,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const target = tourOperators.find(op => op.id === id);
     if (!target) return;
     const finalReason = reason?.trim() || 'Requirements not met';
+    lastLocalMutationRef.current = Date.now();
+    urgentSaveRef.current = true;
     setTourOperators(prev =>
       prev.map(op =>
         op.id === id
@@ -1282,6 +1395,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } else {
       addToast('info', 'Showing saved tour bookings (database table not reachable).');
     }
+  };
+
+  const refreshTourOperators = async (showToast = true) => {
+    await syncTourOperatorsFromRemote(showToast);
   };
 
   const markNotificationAsRead = (id: string) => {
@@ -1439,6 +1556,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         deleteTourPackage,
         updateTourBookingStatus,
         refreshTourBookings,
+        refreshTourOperators,
         addToast,
         removeToast,
         resetToDemoData,

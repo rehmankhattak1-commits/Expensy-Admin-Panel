@@ -39,6 +39,7 @@ export const SuperAdminDashboard: React.FC = () => {
     branches,
     flyers,
     payments,
+    tourOperators,
     setActiveNav,
     setActiveMerchantId,
     setRole,
@@ -112,11 +113,13 @@ export const SuperAdminDashboard: React.FC = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
 
-      {/* Pending Store & Branch Approval Alert Banner */}
+      {/* Pending Store, Branch & Tour Operator Approval Alert Banner */}
       {(() => {
         const pendingStoreCount = stores.filter(s => s.status === 'pending_approval' || s.approvalStatus === 'pending').length;
         const pendingBranchCount = branches.filter(b => b.status === 'pending_approval' || b.approvalStatus === 'pending').length;
-        if (pendingStoreCount === 0 && pendingBranchCount === 0) return null;
+        const pendingOperators = (tourOperators || []).filter(op => op.approvalStatus === 'pending');
+        const pendingOperatorCount = pendingOperators.length;
+        if (pendingStoreCount === 0 && pendingBranchCount === 0 && pendingOperatorCount === 0) return null;
         return (
           <div className="bg-amber-500 text-white p-3.5 sm:p-4 rounded-2xl shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
             <div className="flex items-start sm:items-center gap-3 min-w-0">
@@ -126,19 +129,39 @@ export const SuperAdminDashboard: React.FC = () => {
               <div className="min-w-0">
                 <h4 className="font-extrabold text-sm leading-snug">New Approval Requests Pending Review</h4>
                 <p className="text-xs text-amber-100 leading-relaxed mt-0.5">
-                  {pendingStoreCount > 0 ? `${pendingStoreCount} new store request(s)` : ''}
-                  {pendingStoreCount > 0 && pendingBranchCount > 0 ? ' and ' : ''}
-                  {pendingBranchCount > 0 ? `${pendingBranchCount} new branch request(s)` : ''}
-                  {' '}submitted by merchants are awaiting Super Admin approval.
+                  {[
+                    pendingStoreCount > 0 ? `${pendingStoreCount} new store request(s)` : '',
+                    pendingBranchCount > 0 ? `${pendingBranchCount} new branch request(s)` : '',
+                    pendingOperatorCount > 0
+                      ? `${pendingOperatorCount} Tour Operator request(s) (${pendingOperators.map(o => o.operatorName).join(', ')})`
+                      : '',
+                  ]
+                    .filter(Boolean)
+                    .join(', ')}{' '}
+                  awaiting Super Admin approval.
                 </p>
               </div>
             </div>
-            <button
-              onClick={() => setActiveNav('merchants')}
-              className="w-full sm:w-auto justify-center px-4 py-2 bg-white text-amber-950 hover:bg-amber-50 font-black text-xs rounded-xl transition-colors shrink-0 shadow-xs cursor-pointer flex items-center gap-1"
-            >
-              Review Requests <ChevronRight className="w-4 h-4" />
-            </button>
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+              {pendingOperatorCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setActiveNav('tour-packages')}
+                  className="w-full sm:w-auto justify-center px-4 py-2 bg-white text-amber-950 hover:bg-amber-50 font-black text-xs rounded-xl transition-colors shrink-0 shadow-xs cursor-pointer flex items-center gap-1"
+                >
+                  Review Tour Operators <ChevronRight className="w-4 h-4" />
+                </button>
+              )}
+              {(pendingStoreCount > 0 || pendingBranchCount > 0) && (
+                <button
+                  type="button"
+                  onClick={() => setActiveNav('merchants')}
+                  className="w-full sm:w-auto justify-center px-4 py-2 bg-white text-amber-950 hover:bg-amber-50 font-black text-xs rounded-xl transition-colors shrink-0 shadow-xs cursor-pointer flex items-center gap-1"
+                >
+                  Review Store Requests <ChevronRight className="w-4 h-4" />
+                </button>
+              )}
+            </div>
           </div>
         );
       })()}

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { UserRole } from '../../types';
+import { UserRole, TourOperatorPlanTier } from '../../types';
+import { TOUR_OPERATOR_PLANS, getTourPlanByTier, addMonthsToDate } from '../../data/tourPlans';
 import { motion, AnimatePresence } from 'motion/react';
 import { XamateLogo } from '../common/XamateLogo';
 import { Modal } from '../common/Modal';
@@ -78,6 +79,7 @@ export const LoginPage: React.FC = () => {
   const [signupEmail, setSignupEmail] = useState('');
   const [signupPhone, setSignupPhone] = useState('');
   const [signupPassword, setSignupPassword] = useState('');
+  const [signupTourPlan, setSignupTourPlan] = useState<TourOperatorPlanTier>('1-Year Package');
 
   // Forgot Password Modal State
   const [isForgotOpen, setIsForgotOpen] = useState(false);
@@ -323,6 +325,8 @@ export const LoginPage: React.FC = () => {
         addToast('error', 'A Tour Operator account with this email already exists.');
         return;
       }
+      const today = new Date().toISOString().split('T')[0];
+      const chosenPlan = getTourPlanByTier(signupTourPlan);
       const created = addTourOperator({
         operatorName: businessName,
         contactName: ownerName,
@@ -333,6 +337,13 @@ export const LoginPage: React.FC = () => {
         password,
         status: 'pending_approval',
         approvalStatus: 'pending',
+        subscriptionPlan: chosenPlan.name,
+        subscriptionStart: today,
+        subscriptionEnd: addMonthsToDate(today, chosenPlan.durationMonths),
+        paidAmount: 0,
+        dueAmount: chosenPlan.price,
+        paymentStatus: 'Pending',
+        currency: settings.currencyCode || 'USD',
       });
       login('tour_operator', created.email, undefined, created.id);
     }
@@ -560,10 +571,46 @@ export const LoginPage: React.FC = () => {
 
             {/* Interactive Form */}
             {authMode === 'signup' ? (
-              <form onSubmit={handleSignupSubmit} className="mt-6 space-y-4">
+              <form key="signup-form" onSubmit={handleSignupSubmit} className="mt-6 space-y-4">
                 {signupType === 'tour_operator' && (
-                  <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
-                    Tour Operator accounts require Super Admin approval before listing tour packages.
+                  <div className="space-y-3">
+                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
+                      Tour Operator accounts require Super Admin approval before listing tour packages.
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-bold text-slate-700">
+                        Select Package <span className="text-rose-500">*</span>
+                      </label>
+                      <div className="grid grid-cols-2 gap-2.5">
+                        {TOUR_OPERATOR_PLANS.map(plan => {
+                          const selected = signupTourPlan === plan.name;
+                          return (
+                            <button
+                              key={plan.id}
+                              type="button"
+                              id={`btn-signup-tour-plan-${plan.durationMonths}m`}
+                              onClick={() => setSignupTourPlan(plan.name)}
+                              className={`p-3 rounded-xl border text-left transition-all cursor-pointer relative ${
+                                selected
+                                  ? 'border-[#2563EB] bg-blue-50/70 ring-2 ring-[#2563EB]/20'
+                                  : 'border-slate-200 bg-white hover:border-slate-300'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-1">
+                                <span className="text-xs font-bold text-slate-900">{plan.durationLabel}</span>
+                                {selected && <Check className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />}
+                              </div>
+                              <div className="text-sm font-black text-slate-950 mt-1">
+                                {settings.currencySymbol || '$'}{plan.price}
+                              </div>
+                              <div className="text-[10px] text-slate-500 font-medium mt-0.5 truncate">
+                                {plan.name}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
                   </div>
                 )}
 
@@ -690,7 +737,7 @@ export const LoginPage: React.FC = () => {
                 </button>
               </form>
             ) : (
-            <form onSubmit={handleSubmit} className="mt-6 space-y-5">
+            <form key={`signin-form-${activeTab}`} onSubmit={handleSubmit} className="mt-6 space-y-5">
               
               {/* SUPER ADMIN FIELDS */}
               {activeTab === 'super_admin' ? (

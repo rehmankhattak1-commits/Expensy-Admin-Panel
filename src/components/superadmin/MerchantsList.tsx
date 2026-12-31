@@ -43,6 +43,7 @@ export const MerchantsList: React.FC = () => {
     flyers,
     plans,
     settings,
+    tourOperators,
     updateMerchant,
     toggleMerchantStatus,
     setActiveNav,
@@ -148,25 +149,25 @@ export const MerchantsList: React.FC = () => {
     setSelectedMerchant(null);
     setEditingMerchant(m);
     setEditForm({
-      businessName: m.businessName,
-      ownerName: m.ownerName,
-      email: m.email,
-      phone: m.phone,
+      businessName: m.businessName || '',
+      ownerName: m.ownerName || '',
+      email: m.email || '',
+      phone: m.phone || '',
       secondaryPhone: m.secondaryPhone || '',
       country: m.country || '',
       currency: m.currency || settings.currencyCode || 'USD',
       licenseNumber: m.licenseNumber || '',
       licenseDocument: m.licenseDocument || '',
       logo: m.logo || '',
-      status: m.status,
-      subscriptionPlan: m.subscriptionPlan,
-      subscriptionStart: m.subscriptionStart,
-      subscriptionEnd: m.subscriptionEnd,
-      paidAmount: m.paidAmount,
-      dueAmount: m.dueAmount,
-      paymentStatus: m.paymentStatus,
+      status: m.status || 'active',
+      subscriptionPlan: m.subscriptionPlan || 'Starter',
+      subscriptionStart: m.subscriptionStart || '',
+      subscriptionEnd: m.subscriptionEnd || '',
+      paidAmount: Number.isFinite(Number(m.paidAmount)) ? Number(m.paidAmount) : 0,
+      dueAmount: Number.isFinite(Number(m.dueAmount)) ? Number(m.dueAmount) : 0,
+      paymentStatus: m.paymentStatus || 'Paid',
       paymentMethod: m.paymentMethod || 'Cash',
-      username: m.username || m.email.split('@')[0],
+      username: m.username || (m.email || '').split('@')[0] || '',
       password: m.password || 'merchant123',
       locationUrl: m.locationUrl || ''
     });
@@ -572,6 +573,31 @@ export const MerchantsList: React.FC = () => {
       {/* VIEW TAB 3: PENDING STORE & BRANCH APPROVAL REQUESTS */}
       {viewTab === 'pending' && (
         <div className="space-y-5">
+          {tourOperators.some(op => op.approvalStatus === 'pending') && (
+            <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start sm:items-center gap-3 min-w-0">
+                <div className="p-2 bg-amber-500 text-white rounded-xl shrink-0">
+                  <ShieldCheck className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <h4 className="text-sm font-bold text-amber-950">
+                    {tourOperators.filter(op => op.approvalStatus === 'pending').length} Tour Operator Request(s) Pending
+                  </h4>
+                  <p className="text-xs text-amber-800 truncate">
+                    Tour Operators are managed separately under Tour Packages.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveNav('tour-packages')}
+                className="w-full sm:w-auto px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold cursor-pointer shrink-0"
+              >
+                Review Tour Operators
+              </button>
+            </div>
+          )}
+
           {/* Pending Store Requests */}
           <div className="bg-white rounded-2xl border border-purple-200 shadow-xs overflow-hidden">
             <div className="p-4 bg-purple-50/60 border-b border-purple-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">

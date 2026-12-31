@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
-import { SubscriptionPlanTier, PaymentRecord } from '../../types';
+import { SubscriptionPlanTier, TourOperatorPlanTier, PaymentRecord } from '../../types';
 import { 
   UserPlus, 
   ShieldCheck, 
@@ -26,16 +26,44 @@ import {
   Banknote,
   Landmark,
   CreditCard,
-  Wallet
+  Wallet,
+  Compass,
+  Store,
+  MapPin,
+  Mail,
+  Lock,
+  Eye,
+  EyeOff
 } from 'lucide-react';
 import { CURRENCIES } from '../../data/currencies';
 import { COUNTRIES } from '../../data/countries';
 import { CurrencySelect } from '../common/CurrencySelect';
 import { StoreLocationField } from '../common/StoreLocationField';
 import { detectLocalCurrencySync, findCurrencyByCode, findCurrencyByCountry, formatMoney } from '../../utils/geoCurrency';
+import { TOUR_OPERATOR_PLANS, getTourPlanByTier, addMonthsToDate } from '../../data/tourPlans';
 
 export const AddMerchantView: React.FC = () => {
-  const { addMerchant, plans, setActiveNav, addToast, settings } = useApp();
+  const { addMerchant, addTourOperator, tourOperators, plans, setActiveNav, addToast, settings } = useApp();
+
+  const [accountType, setAccountType] = useState<'merchant' | 'tour_operator'>('merchant');
+
+  // Tour Operator Form State
+  const [opName, setOpName] = useState('');
+  const [opContactName, setOpContactName] = useState('');
+  const [opEmail, setOpEmail] = useState('');
+  const [opPhone, setOpPhone] = useState('');
+  const [opCity, setOpCity] = useState('');
+  const [opUsername, setOpUsername] = useState('');
+  const [opPassword, setOpPassword] = useState('');
+  const [opShowPassword, setOpShowPassword] = useState(false);
+  const [opApprovalStatus, setOpApprovalStatus] = useState<'approved' | 'pending'>('approved');
+  const defaultOpStart = useMemo(() => new Date().toISOString().split('T')[0], []);
+  const [opPlan, setOpPlan] = useState<TourOperatorPlanTier>('1-Year Package');
+  const [opSubscriptionStart, setOpSubscriptionStart] = useState<string>(defaultOpStart);
+  const [opSubscriptionEnd, setOpSubscriptionEnd] = useState<string>(() => addMonthsToDate(defaultOpStart, 12));
+  const [opPaidAmount, setOpPaidAmount] = useState<number>(TOUR_OPERATOR_PLANS[1].price);
+  const [opDueAmount, setOpDueAmount] = useState<number>(0);
+  const [opPaymentMethod, setOpPaymentMethod] = useState<PaymentRecord['paymentMethod']>('Cash');
 
   const resolvedDefaultCurrency = useMemo(() => {
     const byCode = findCurrencyByCode(settings.currencyCode);
@@ -254,29 +282,477 @@ export const AddMerchantView: React.FC = () => {
     setActiveNav('merchants');
   };
 
+  const handleTourOperatorSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanedName = opName.trim();
+    const cleanedContact = opContactName.trim();
+    const cleanedEmail = opEmail.trim().toLowerCase();
+    const cleanedPhone = opPhone.trim();
+    const cleanedCity = opCity.trim();
+    const cleanedUsername = (opUsername.trim() || cleanedEmail.split('@')[0] || '').toLowerCase();
+
+    if (!cleanedName || !cleanedContact || !cleanedEmail || !cleanedPhone || !opPassword) {
+      addToast('error', 'Please fill out all required Tour Operator fields.');
+      return;
+    }
+    if (opPassword.length < 6) {
+      addToast('error', 'Password must be at least 6 characters long.');
+      return;
+    }
+    if (tourOperators.some(op => op.email.toLowerCase() === cleanedEmail)) {
+      addToast('error', 'A Tour Operator account with this email already exists.');
+      return;
+    }
+
+    addTourOperator({
+      operatorName: cleanedName,
+      contactName: cleanedContact,
+      email: cleanedEmail,
+      phone: cleanedPhone,
+      city: cleanedCity || undefined,
+      username: cleanedUsername,
+      password: opPassword,
+      status: opApprovalStatus === 'approved' ? 'active' : 'pending_approval',
+      approvalStatus: opApprovalStatus,
+      subscriptionPlan: opPlan,
+      subscriptionStart: opSubscriptionStart,
+      subscriptionEnd: opSubscriptionEnd,
+      paidAmount: Number.isFinite(opPaidAmount) ? opPaidAmount : 0,
+      dueAmount: Number.isFinite(opDueAmount) ? opDueAmount : 0,
+      paymentStatus: (Number(opDueAmount) || 0) > 0 ? 'Due' : 'Paid',
+      paymentMethod: opPaymentMethod,
+      currency: resolvedDefaultCurrency.code,
+    });
+
+    addToast(
+      'success',
+      opApprovalStatus === 'approved'
+        ? `Tour Operator "${cleanedName}" created and approved!`
+        : `Tour Operator "${cleanedName}" created (Pending Approval).`
+    );
+    setActiveNav('tour-packages');
+  };
+
   return (
-    <div className="max-w-5xl mx-auto space-y-6 animate-in fade-in duration-300">
+    <div className="max-w-5xl mx-auto space-y-5 sm:space-y-6 animate-in fade-in duration-300">
       
       {/* 1. Header Banner matching Screenshot */}
-      <div className="bg-gradient-to-r from-[#0F52BA] to-[#1E62EC] p-6 rounded-2xl text-white shadow-md flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <div className="p-3 bg-white/15 rounded-xl border border-white/20 shadow-2xs">
-            <UserPlus className="w-6 h-6 text-white" />
+      <div className="bg-gradient-to-r from-[#0F52BA] to-[#1E62EC] p-5 sm:p-6 rounded-2xl text-white shadow-md flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+          <div className="p-2.5 sm:p-3 bg-white/15 rounded-xl border border-white/20 shadow-2xs shrink-0">
+            {accountType === 'merchant' ? (
+              <UserPlus className="w-6 h-6 text-white" />
+            ) : (
+              <Compass className="w-6 h-6 text-white" />
+            )}
           </div>
-          <div>
-            <h1 className="text-xl md:text-2xl font-black text-white tracking-tight">Add New Merchant</h1>
+          <div className="min-w-0">
+            <h1 className="text-xl md:text-2xl font-black text-white tracking-tight">
+              {accountType === 'merchant' ? 'Add New Merchant' : 'Add New Tour Operator'}
+            </h1>
             <p className="text-xs text-blue-100/90 mt-1 max-w-xl font-medium">
-              Register a new merchant account with contact numbers, trade license details, currency preferences, and subscription tier.
+              {accountType === 'merchant'
+                ? 'Register a new merchant account with contact numbers, trade license details, currency preferences, and subscription tier.'
+                : 'Register a new Tour Operator account with agency details, login credentials, and approval status so they can list tours.'}
             </p>
           </div>
         </div>
-        <span className="px-4 py-1.5 bg-white/10 text-white rounded-full text-xs font-black border border-white/20 hidden md:inline-block tracking-wide">
+        <span className="px-4 py-1.5 bg-white/10 text-white rounded-full text-xs font-black border border-white/20 hidden md:inline-block tracking-wide shrink-0">
           Super Admin Management
         </span>
       </div>
 
-      {/* Main Form container */}
-      <form onSubmit={handleSubmit} className="bg-white rounded-2xl border border-slate-200/80 p-7 shadow-xs space-y-8">
+      {/* Account Type Selector: Merchant or Tour Operator */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 p-1.5 shadow-2xs grid grid-cols-2 gap-1.5">
+        <button
+          id="btn-add-type-merchant"
+          type="button"
+          onClick={() => setAccountType('merchant')}
+          className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+            accountType === 'merchant'
+              ? 'bg-[#1E62EC] text-white shadow-xs'
+              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+          }`}
+        >
+          <Store className="w-4 h-4 shrink-0" />
+          Merchant
+        </button>
+        <button
+          id="btn-add-type-tour-operator"
+          type="button"
+          onClick={() => setAccountType('tour_operator')}
+          className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+            accountType === 'tour_operator'
+              ? 'bg-[#1E62EC] text-white shadow-xs'
+              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+          }`}
+        >
+          <Compass className="w-4 h-4 shrink-0" />
+          Tour Operator
+        </button>
+      </div>
+
+      {/* TOUR OPERATOR ONBOARDING FORM */}
+      {accountType === 'tour_operator' ? (
+        <form key="tour-operator-form" onSubmit={handleTourOperatorSubmit} className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-7 shadow-xs space-y-6">
+          <div className="space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-blue-50 text-[#1E62EC] rounded-xl border border-blue-100 shadow-2xs">
+                <Compass className="w-4 h-4" />
+              </div>
+              <h3 className="text-xs font-black text-[#1E3A8A] uppercase tracking-wider">
+                1. Operator &amp; Contact Information
+              </h3>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Operator / Agency Name <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  id="input-add-op-name"
+                  type="text"
+                  required
+                  placeholder="e.g. Ajwa Travels & Tours"
+                  value={opName}
+                  onChange={e => setOpName(e.target.value)}
+                  className="w-full px-4 py-3 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#1E62EC] focus:border-transparent focus:outline-none font-medium text-slate-800 placeholder:text-slate-400"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Contact Person Name <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  id="input-add-op-contact"
+                  type="text"
+                  required
+                  placeholder="e.g. Insaf Khan"
+                  value={opContactName}
+                  onChange={e => setOpContactName(e.target.value)}
+                  className="w-full px-4 py-3 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#1E62EC] focus:border-transparent focus:outline-none font-medium text-slate-800 placeholder:text-slate-400"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
+                  <Mail className="w-3.5 h-3.5 text-slate-400" />
+                  Contact Email Address <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  id="input-add-op-email"
+                  type="email"
+                  required
+                  placeholder="operator@tours.com"
+                  value={opEmail}
+                  onChange={e => setOpEmail(e.target.value)}
+                  className="w-full px-4 py-3 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#1E62EC] focus:border-transparent focus:outline-none font-medium text-slate-800 placeholder:text-slate-400"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
+                  <Phone className="w-3.5 h-3.5 text-slate-400" />
+                  Phone Number <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  id="input-add-op-phone"
+                  type="tel"
+                  required
+                  placeholder="e.g. +974 5500 1234"
+                  value={opPhone}
+                  onChange={e => setOpPhone(e.target.value)}
+                  className="w-full px-4 py-3 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#1E62EC] focus:border-transparent focus:outline-none font-medium text-slate-800 placeholder:text-slate-400"
+                />
+              </div>
+
+              <div className="md:col-span-2">
+                <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                  City
+                </label>
+                <input
+                  id="input-add-op-city"
+                  type="text"
+                  placeholder="e.g. Doha"
+                  value={opCity}
+                  onChange={e => setOpCity(e.target.value)}
+                  className="w-full px-4 py-3 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#1E62EC] focus:border-transparent focus:outline-none font-medium text-slate-800 placeholder:text-slate-400"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-4 pt-5 border-t border-slate-100">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-purple-50 text-purple-700 rounded-xl border border-purple-100 shadow-2xs">
+                <ShieldCheck className="w-4 h-4" />
+              </div>
+              <h3 className="text-xs font-black text-purple-900 uppercase tracking-wider">
+                2. Login Credentials &amp; Approval Status
+              </h3>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Login Username
+                </label>
+                <input
+                  id="input-add-op-username"
+                  type="text"
+                  placeholder="Auto-filled from email if blank"
+                  value={opUsername}
+                  onChange={e => setOpUsername(e.target.value)}
+                  className="w-full px-4 py-3 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#1E62EC] focus:border-transparent focus:outline-none font-medium text-slate-800 placeholder:text-slate-400"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
+                  <Lock className="w-3.5 h-3.5 text-slate-400" />
+                  Login Password <span className="text-rose-500">*</span>
+                </label>
+                <div className="relative">
+                  <input
+                    id="input-add-op-password"
+                    type={opShowPassword ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    placeholder="Minimum 6 characters"
+                    value={opPassword}
+                    onChange={e => setOpPassword(e.target.value)}
+                    className="w-full pl-4 pr-11 py-3 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#1E62EC] focus:border-transparent focus:outline-none font-medium text-slate-800 placeholder:text-slate-400"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setOpShowPassword(prev => !prev)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+                  >
+                    {opShowPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="md:col-span-2">
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Initial Account Status
+                </label>
+                <select
+                  id="select-add-op-status"
+                  value={opApprovalStatus}
+                  onChange={e => setOpApprovalStatus(e.target.value as 'approved' | 'pending')}
+                  className="w-full px-4 py-3 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#1E62EC] focus:border-transparent focus:outline-none font-medium text-slate-800 bg-white"
+                >
+                  <option value="approved">Approved (Active immediately — can list tours)</option>
+                  <option value="pending">Pending Approval (Review later in Tour Packages)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* SECTION 3: ASSIGN SUBSCRIPTION PACKAGE (6-Month & 1-Year only) */}
+          <div className="space-y-4 pt-5 border-t border-slate-100">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-purple-50 text-purple-600 rounded-xl border border-purple-100 shadow-2xs">
+                  <Crown className="w-4 h-4" />
+                </div>
+                <h3 className="text-xs font-black text-[#1E3A8A] uppercase tracking-wider">
+                  3. Assign Tour Operator Package
+                </h3>
+              </div>
+              <span className="text-[11px] font-bold text-slate-500">
+                2 packages available: 6 Months &amp; 1 Year
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {TOUR_OPERATOR_PLANS.map(plan => {
+                const isSelected = opPlan === plan.name;
+                return (
+                  <div
+                    key={plan.id}
+                    id={`card-op-plan-${plan.durationMonths}m`}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => {
+                      setOpPlan(plan.name);
+                      setOpPaidAmount(plan.price);
+                      setOpDueAmount(0);
+                      setOpSubscriptionEnd(addMonthsToDate(opSubscriptionStart, plan.durationMonths));
+                    }}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setOpPlan(plan.name);
+                        setOpPaidAmount(plan.price);
+                        setOpDueAmount(0);
+                        setOpSubscriptionEnd(addMonthsToDate(opSubscriptionStart, plan.durationMonths));
+                      }
+                    }}
+                    className={`p-5 rounded-2xl border cursor-pointer transition-all relative flex flex-col justify-between ${
+                      isSelected
+                        ? plan.durationMonths === 12
+                          ? 'border-[#8B5CF6] bg-purple-50/20 ring-2 ring-[#8B5CF6]/20 shadow-xs'
+                          : 'border-[#1E62EC] bg-blue-50/20 ring-2 ring-[#1E62EC]/20 shadow-xs'
+                        : 'border-slate-200 hover:border-slate-300 bg-white'
+                    }`}
+                  >
+                    {isSelected && (
+                      <div className="absolute top-4 right-4 w-5 h-5 rounded-full bg-blue-600 flex items-center justify-center text-white shadow-2xs">
+                        <Check className="w-3.5 h-3.5 stroke-[3]" />
+                      </div>
+                    )}
+
+                    <div className="space-y-3">
+                      <div className="flex items-center gap-2.5">
+                        <div className={`p-2 rounded-xl ${plan.durationMonths === 12 ? 'bg-purple-50 text-purple-600' : 'bg-blue-50 text-blue-600'}`}>
+                          <Crown className="w-4 h-4" />
+                        </div>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-sm font-black text-slate-900">{plan.name}</span>
+                          {plan.popular && (
+                            <span className="bg-purple-600 text-white text-[9px] font-black uppercase px-1.5 py-0.5 rounded-md tracking-wider">
+                              Best Value
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="text-2xl font-black text-slate-950">
+                        {formatMoney(plan.price, resolvedDefaultCurrency.symbol || '$')}
+                        <span className="text-xs font-medium text-slate-400"> / {plan.durationLabel}</span>
+                      </div>
+
+                      <ul className="text-xs text-slate-600 space-y-1.5 pt-2 border-t border-slate-100">
+                        {plan.features.map(feature => (
+                          <li key={feature} className="flex items-center gap-1.5">
+                            <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                            <span>{feature}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="bg-gradient-to-r from-slate-50 to-slate-100/40 p-4 sm:p-5 rounded-2xl border border-slate-200/70 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-600 mb-1.5 flex items-center gap-1.5">
+                  <Calendar className="w-3.5 h-3.5 text-slate-400" /> Start Date
+                </label>
+                <input
+                  id="input-op-start-date"
+                  type="date"
+                  value={opSubscriptionStart}
+                  onChange={e => {
+                    const nextStart = e.target.value;
+                    setOpSubscriptionStart(nextStart);
+                    if (nextStart) {
+                      const plan = getTourPlanByTier(opPlan);
+                      setOpSubscriptionEnd(addMonthsToDate(nextStart, plan.durationMonths));
+                    }
+                  }}
+                  className="w-full px-3 py-2.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1E62EC] font-bold text-slate-800 bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-600 mb-1.5 flex items-center gap-1.5">
+                  <Calendar className="w-3.5 h-3.5 text-slate-400" /> Expiry Date
+                </label>
+                <input
+                  id="input-op-end-date"
+                  type="date"
+                  value={opSubscriptionEnd}
+                  onChange={e => setOpSubscriptionEnd(e.target.value)}
+                  className="w-full px-3 py-2.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1E62EC] font-bold text-slate-800 bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-600 mb-1.5 flex items-center gap-1.5">
+                  <Coins className="w-3.5 h-3.5 text-slate-400" /> Paid ({resolvedDefaultCurrency.symbol || '$'})
+                </label>
+                <input
+                  id="input-op-paid-amount"
+                  type="number"
+                  min="0"
+                  value={Number.isFinite(opPaidAmount) ? opPaidAmount : 0}
+                  onChange={e => setOpPaidAmount(Number(e.target.value) || 0)}
+                  className="w-full px-3 py-2.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1E62EC] font-bold text-slate-800 bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-600 mb-1.5 flex items-center gap-1.5">
+                  <AlertCircle className="w-3.5 h-3.5 text-rose-500" /> Due ({resolvedDefaultCurrency.symbol || '$'})
+                </label>
+                <input
+                  id="input-op-due-amount"
+                  type="number"
+                  min="0"
+                  value={Number.isFinite(opDueAmount) ? opDueAmount : 0}
+                  onChange={e => setOpDueAmount(Number(e.target.value) || 0)}
+                  className="w-full px-3 py-2.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500 font-bold text-slate-800 bg-white"
+                />
+              </div>
+
+              <div className="sm:col-span-2 md:col-span-4 pt-3 border-t border-slate-200/70">
+                <label className="block text-xs font-bold text-slate-600 mb-2 flex items-center gap-1.5">
+                  <CreditCard className="w-3.5 h-3.5 text-[#1E62EC]" /> Payment Method
+                </label>
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
+                  {paymentMethodOptions.map(opt => {
+                    const Icon = opt.icon;
+                    const active = opPaymentMethod === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setOpPaymentMethod(opt.value)}
+                        className={`px-3 py-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                          active
+                            ? 'bg-[#1E62EC] border-[#1E62EC] text-white shadow-xs'
+                            : 'bg-white border-slate-200 text-slate-700 hover:border-blue-300 hover:bg-blue-50/40'
+                        }`}
+                      >
+                        <Icon className="w-4 h-4 shrink-0" />
+                        <span className="truncate">{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="pt-4 border-t border-slate-100 flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={() => setActiveNav('tour-packages')}
+              className="w-full sm:w-auto px-5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              id="btn-submit-add-tour-operator"
+              type="submit"
+              className="w-full sm:w-auto px-6 py-3 rounded-xl bg-[#1E62EC] hover:bg-[#1D4ED8] text-white text-sm font-bold shadow-sm flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Save className="w-4 h-4" />
+              Create Tour Operator Account
+            </button>
+          </div>
+        </form>
+      ) : (
+      /* Main Form container */
+      <form key="merchant-form" onSubmit={handleSubmit} className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-7 shadow-xs space-y-8">
         
         {/* SECTION 1: BUSINESS & CONTACT INFORMATION */}
         <div className="space-y-5">
@@ -349,7 +825,7 @@ export const AddMerchantView: React.FC = () => {
               <div className="relative">
                 <select
                   id="select-country"
-                  value={country}
+                  value={country || ''}
                   onChange={e => {
                     const nextCountryName = e.target.value;
                     setCountry(nextCountryName);
@@ -404,7 +880,7 @@ export const AddMerchantView: React.FC = () => {
               </label>
               <CurrencySelect
                 id="select-currency"
-                value={currency}
+                value={currency || ''}
                 onChange={code => {
                   setCurrency(code);
                   setHasManualCurrency(true);
@@ -851,8 +1327,8 @@ export const AddMerchantView: React.FC = () => {
               <input
                 id="input-paid-amount"
                 type="number"
-                value={paidAmount}
-                onChange={e => setPaidAmount(Number(e.target.value))}
+                value={Number.isFinite(paidAmount) ? paidAmount : 0}
+                onChange={e => setPaidAmount(Number(e.target.value) || 0)}
                 className="w-full px-3 py-2.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1E62EC] font-bold text-slate-800 bg-white"
               />
             </div>
@@ -864,8 +1340,8 @@ export const AddMerchantView: React.FC = () => {
               <input
                 id="input-due-amount"
                 type="number"
-                value={dueAmount}
-                onChange={e => setDueAmount(Number(e.target.value))}
+                value={Number.isFinite(dueAmount) ? dueAmount : 0}
+                onChange={e => setDueAmount(Number(e.target.value) || 0)}
                 className="w-full px-3 py-2.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500 font-bold text-slate-800 bg-white"
               />
             </div>
@@ -934,6 +1410,7 @@ export const AddMerchantView: React.FC = () => {
           </div>
         </div>
       </form>
+      )}
     </div>
   );
 };

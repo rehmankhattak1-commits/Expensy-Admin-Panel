@@ -62,7 +62,7 @@ export const StoreLocationField: React.FC<StoreLocationFieldProps> = ({
           id={id}
           type="text"
           required={required}
-          value={value}
+          value={value ?? ''}
           onChange={e => onChange(e.target.value)}
           placeholder="Paste Google Maps link (e.g. https://maps.app.goo.gl/...)"
           className="w-full pl-10 pr-9 py-2.5 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#1E62EC]/25 focus:border-[#1E62EC] focus:outline-none font-medium text-slate-800 placeholder:text-slate-400 bg-white"

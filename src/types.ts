@@ -10,6 +10,8 @@ export type UserRole = 'super_admin' | 'merchant' | 'tour_operator';
 
 export type SubscriptionPlanTier = 'Starter' | 'Professional' | 'Enterprise';
 
+export type TourOperatorPlanTier = '6-Month Package' | '1-Year Package';
+
 export type PaymentStatus = 'Paid' | 'Due' | 'Overdue' | 'Pending';
 
 export interface SubscriptionPlan {
@@ -227,6 +229,34 @@ export interface TourOperator {
   approvalStatus: 'pending' | 'approved' | 'rejected';
   rejectionReason?: string;
   createdAt: string;
+  subscriptionPlan?: TourOperatorPlanTier;
+  subscriptionStart?: string;
+  subscriptionEnd?: string;
+  paidAmount?: number;
+  dueAmount?: number;
+  paymentStatus?: PaymentStatus;
+  paymentMethod?: PaymentRecord['paymentMethod'];
+  currency?: string;
+}
+
+export interface TourItineraryStop {
+  stop_number: number;
+  location_name: string;
+  duration: string;
+  description: string;
+  admission?: string;
+  meal?: string;
+  type?: string;
+}
+
+export interface TourItinerary {
+  tour_title?: string;
+  total_duration?: string;
+  starting_point?: string;
+  itinerary_stops: TourItineraryStop[];
+  return_point?: string;
+  included: string[];
+  not_included: string[];
 }
 
 export interface TourPackage {
@@ -242,6 +272,7 @@ export interface TourPackage {
   seatsTotal: number;
   status: 'active' | 'inactive';
   createdAt: string;
+  itinerary?: TourItinerary;
 }
 
 export interface TourBooking {

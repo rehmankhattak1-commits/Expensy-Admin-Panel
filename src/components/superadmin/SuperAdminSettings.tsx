@@ -7,8 +7,8 @@ import { Settings, Save, ChevronDown, Search, Check, Globe, RefreshCw } from 'lu
 export const SuperAdminSettings: React.FC = () => {
   const { settings, updatePlatformSettings, addToast } = useApp();
 
-  const [appName, setAppName] = useState(settings.appName);
-  const [currencySymbol, setCurrencySymbol] = useState(settings.currencySymbol);
+  const [appName, setAppName] = useState(settings.appName ?? '');
+  const [currencySymbol, setCurrencySymbol] = useState(settings.currencySymbol ?? '$');
   const [autoDetectCurrency, setAutoDetectCurrency] = useState<boolean>(
     settings.autoDetectCurrency !== false
   );
@@ -19,9 +19,9 @@ export const SuperAdminSettings: React.FC = () => {
     );
     return match ? match.code : '';
   });
-  const [supportEmail, setSupportEmail] = useState(settings.supportEmail);
-  const [autoExpiryNotifications, setAutoExpiryNotifications] = useState(
-    settings.autoExpiryNotifications
+  const [supportEmail, setSupportEmail] = useState(settings.supportEmail ?? '');
+  const [autoExpiryNotifications, setAutoExpiryNotifications] = useState<boolean>(
+    Boolean(settings.autoExpiryNotifications)
   );
   const [isDetecting, setIsDetecting] = useState(false);
 
@@ -33,7 +33,7 @@ export const SuperAdminSettings: React.FC = () => {
   // Sync local currency fields when async geo-detection updates global settings
   useEffect(() => {
     if (settings.autoDetectCurrency !== false) {
-      setCurrencySymbol(settings.currencySymbol);
+      setCurrencySymbol(settings.currencySymbol ?? '$');
       if (settings.currencyCode) {
         setSelectedCode(settings.currencyCode);
       }
