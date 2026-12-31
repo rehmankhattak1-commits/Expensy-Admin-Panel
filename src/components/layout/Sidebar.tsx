@@ -25,7 +25,8 @@ import {
   Inbox,
   Zap,
   Compass,
-  CalendarCheck
+  CalendarCheck,
+  Bell
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -75,6 +76,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'subscriptions', label: 'Subscriptions', icon: CreditCard },
     { id: 'payments', label: 'Payments & Dues', icon: Receipt },
     { id: 'contact-us', label: 'Contact Us Inbox', icon: Inbox },
+    { id: 'push-notifications', label: 'Push Notifications', icon: Bell },
     { id: 'reports', label: 'Reports', icon: BarChart3 },
     { id: 'settings', label: 'Settings', icon: Settings },
   ];

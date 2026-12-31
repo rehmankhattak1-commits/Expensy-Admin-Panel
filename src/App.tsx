@@ -22,6 +22,7 @@ import { SuperAdminReports } from './components/superadmin/SuperAdminReports';
 import { SuperAdminSettings } from './components/superadmin/SuperAdminSettings';
 import { ContactUsInbox } from './components/superadmin/ContactUsInbox';
 import { SaleItemsManager } from './components/superadmin/SaleItemsManager';
+import { PushNotificationsManager } from './components/superadmin/PushNotificationsManager';
 
 // Merchant Views
 import { MerchantDashboard } from './components/merchant/MerchantDashboard';
@@ -107,6 +108,8 @@ const MainContent: React.FC = () => {
         return <PaymentsAndDues />;
       case 'contact-us':
         return <ContactUsInbox />;
+      case 'push-notifications':
+        return <PushNotificationsManager />;
       case 'reports':
         return <SuperAdminReports />;
       case 'settings':

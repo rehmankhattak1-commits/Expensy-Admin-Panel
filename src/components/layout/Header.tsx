@@ -48,6 +48,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileMenu }) => {
     subscriptions: 'Subscription Management',
     payments: 'Billing & Dues Ledger',
     'contact-us': 'Contact Us Inbox',
+    'push-notifications': 'Push Notifications',
     reports: 'Analytics & Reports',
     settings: 'System Configuration',
     stores: 'Store Entities',
