@@ -201,6 +201,7 @@ export const buildPublishedExchangeRates = (
         type: br.type,
         location: br.location,
         ...(br.mapsLink && isSafeExternalUrl(br.mapsLink) ? { mapsLink: br.mapsLink.trim() } : {}),
+        ...(br.timing ? { timing: br.timing } : {}),
         whatsapp: normalizeWhatsappDigits(br.whatsapp || ex.whatsapp),
         rates: sanitizeExchangeRates(effectivePost.rates),
         fee: Number(effectivePost.fee) || 0,

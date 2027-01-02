@@ -218,6 +218,7 @@ export const ExchangeWorkspace: React.FC<ExchangeWorkspaceProps> = ({
   const [brName, setBrName] = useState('');
   const [brLocation, setBrLocation] = useState('');
   const [brMaps, setBrMaps] = useState('');
+  const [brTiming, setBrTiming] = useState('');
   const [brContact, setBrContact] = useState('');
   const [brWhatsapp, setBrWhatsapp] = useState('');
   const [brEmail, setBrEmail] = useState('');
@@ -229,6 +230,7 @@ export const ExchangeWorkspace: React.FC<ExchangeWorkspaceProps> = ({
     setBrName('');
     setBrLocation('');
     setBrMaps('');
+    setBrTiming('');
     setBrContact(exchange.contactPerson || '');
     setBrWhatsapp(exchange.whatsapp || '');
     setBrEmail('');
@@ -242,6 +244,7 @@ export const ExchangeWorkspace: React.FC<ExchangeWorkspaceProps> = ({
     setBrName(b.name || '');
     setBrLocation(b.location || '');
     setBrMaps(b.mapsLink || '');
+    setBrTiming(b.timing || '');
     setBrContact(b.contactPerson || '');
     setBrWhatsapp(b.whatsapp || '');
     setBrEmail(b.email || '');
@@ -265,6 +268,7 @@ export const ExchangeWorkspace: React.FC<ExchangeWorkspaceProps> = ({
         name: brName.trim(),
         location: brLocation.trim(),
         mapsLink: brMaps.trim() || undefined,
+        timing: brTiming.trim() || undefined,
         contactPerson: brContact.trim(),
         whatsapp: normalizeWhatsappDigits(brWhatsapp),
         email: brEmail.trim() || undefined,
@@ -277,6 +281,7 @@ export const ExchangeWorkspace: React.FC<ExchangeWorkspaceProps> = ({
         name: brName.trim(),
         location: brLocation.trim(),
         mapsLink: brMaps.trim() || undefined,
+        timing: brTiming.trim() || undefined,
         contactPerson: brContact.trim(),
         whatsapp: normalizeWhatsappDigits(brWhatsapp),
         email: brEmail.trim() || undefined,
@@ -1009,6 +1014,7 @@ export const ExchangeWorkspace: React.FC<ExchangeWorkspaceProps> = ({
                         <span className="truncate">{b.email}</span>
                       </p>
                     )}
+                    {b.timing && <p className="font-semibold text-slate-700">Timing: {b.timing}</p>}
                     {b.mapsLink && isSafeExternalUrl(b.mapsLink) && (
                       <a
                         href={b.mapsLink}
@@ -1904,6 +1910,11 @@ export const ExchangeWorkspace: React.FC<ExchangeWorkspaceProps> = ({
                 placeholder="https://maps.google.com/..."
                 className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl"
               />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-bold text-slate-700 mb-1">Branch Timing</label>
+              <input type="text" value={brTiming} onChange={e => setBrTiming(e.target.value)} placeholder="e.g. Mon-Sat 9:00 AM - 10:00 PM, Fri 4:00 PM - 10:00 PM" className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl" />
             </div>
 
             <div>

@@ -52,6 +52,7 @@ export interface AddBranchInput {
   name: string;
   location: string;
   mapsLink?: string;
+  timing?: string;
   contactPerson: string;
   whatsapp: string;
   email?: string;
@@ -735,6 +736,7 @@ export const MoneyExchangeProvider: React.FC<{ children: React.ReactNode }> = ({
       name: input.name.trim(),
       location: input.location.trim(),
       mapsLink: input.mapsLink?.trim() || undefined,
+      timing: input.timing?.trim() || undefined,
       contactPerson: input.contactPerson.trim(),
       whatsapp: normalizeWhatsappDigits(input.whatsapp),
       email: input.email?.trim() || undefined,

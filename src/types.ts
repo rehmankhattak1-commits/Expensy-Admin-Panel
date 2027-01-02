@@ -383,6 +383,7 @@ export interface MoneyExchangeBranch {
   name: string;
   location: string;
   mapsLink?: string;
+  timing?: string;
   contactPerson: string;
   whatsapp: string;
   email?: string;
@@ -422,6 +423,7 @@ export interface PublishedExchangeBranchRate {
   type: 'Main Office' | 'Branch';
   location: string;
   mapsLink?: string;
+  timing?: string;
   whatsapp: string;
   rates: ExchangeCurrencyRates;
   fee: number;
