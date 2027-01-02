@@ -26,6 +26,7 @@ import {
   sanitizeExchangeRates,
 } from '../utils/exchangeRates';
 import { supabase } from '../lib/supabase';
+import { getSharedAdminState, setSharedAdminStateCache } from '../lib/adminStateCache';
 import { useApp } from './AppContext';
 
 export interface MoneyExchangeSignupInput {
@@ -140,21 +141,12 @@ const addMonthsIso = (baseDateStr: string, months: number): string => {
   return date.toISOString().split('T')[0];
 };
 
-async function fetchAdminPanelState(): Promise<Record<string, any> | null> {
-  try {
-    const { data, error } = await supabase
-      .from('app_settings')
-      .select('value')
-      .eq('key', 'admin_panel_state')
-      .maybeSingle();
-    if (error) return null;
-    if (data?.value && typeof data.value === 'object') {
-      return data.value as Record<string, any>;
-    }
-    return {};
-  } catch {
-    return null;
-  }
+async function fetchAdminPanelState(options?: {
+  force?: boolean;
+  onlyIfChanged?: boolean;
+}): Promise<{ value: Record<string, any> | null; changed: boolean }> {
+  const result = await getSharedAdminState(options);
+  return { value: result.value, changed: result.changed };
 }
 
 export const MoneyExchangeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -182,6 +174,7 @@ export const MoneyExchangeProvider: React.FC<{ children: React.ReactNode }> = ({
   const [requestedWorkspaceTab, requestWorkspaceTab] = useState<ExchangeWorkspaceTab | null>(null);
 
   const lastLocalWriteRef = useRef<number>(0);
+  const hasHydratedRef = useRef<boolean>(false);
 
   const exchangesRef = useRef(exchanges);
   const branchesRef = useRef(branches);
@@ -229,7 +222,7 @@ export const MoneyExchangeProvider: React.FC<{ children: React.ReactNode }> = ({
       setSyncing(true);
       lastLocalWriteRef.current = Date.now();
       try {
-        const remote = await fetchAdminPanelState();
+        const { value: remote } = await fetchAdminPanelState({ onlyIfChanged: true });
         if (remote === null) {
           addToast('error', 'Could not reach Supabase to sync Money Exchange data.');
           return false;
@@ -250,16 +243,18 @@ export const MoneyExchangeProvider: React.FC<{ children: React.ReactNode }> = ({
           exchangeRates: published,
           exchangeRatesUpdatedAt: nowDisplay,
         };
-        const { error } = await supabase
+        const { data: savedData, error } = await supabase
           .from('app_settings')
           .upsert(
             [{ key: 'admin_panel_state', value: mergedState }],
             { onConflict: 'key' }
-          );
+          )
+          .select('updated_at');
         if (error) {
           addToast('error', `Supabase sync failed: ${error.message}`);
           return false;
         }
+        setSharedAdminStateCache(mergedState, savedData?.[0]?.updated_at ?? null);
         setExchangeRatesUpdatedAt(nowDisplay);
         return true;
       } catch (err) {
@@ -280,13 +275,21 @@ export const MoneyExchangeProvider: React.FC<{ children: React.ReactNode }> = ({
       if (!showToast && Date.now() - lastLocalWriteRef.current < 3000) {
         return;
       }
+      const isInitialLoad = !hasHydratedRef.current;
       setSyncing(true);
       try {
-        const remote = await fetchAdminPanelState();
+        const { value: remote, changed } = await fetchAdminPanelState({
+          force: showToast,
+          onlyIfChanged: !showToast && !isInitialLoad,
+        });
         if (!remote) {
           if (showToast) {
             addToast('warning', 'Could not reach Supabase to sync Money Exchange data.');
           }
+          return;
+        }
+        hasHydratedRef.current = true;
+        if (!showToast && !isInitialLoad && !changed) {
           return;
         }
         const remoteExchanges: MoneyExchange[] = Array.isArray(remote.moneyExchanges)
@@ -373,7 +376,7 @@ export const MoneyExchangeProvider: React.FC<{ children: React.ReactNode }> = ({
         void syncFromSupabase(false);
       }
     };
-    const interval = setInterval(handleSync, 15000);
+    const interval = setInterval(handleSync, 45000);
     window.addEventListener('focus', handleSync);
     document.addEventListener('visibilitychange', handleSync);
     return () => {

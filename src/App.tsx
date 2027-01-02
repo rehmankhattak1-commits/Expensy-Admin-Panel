@@ -4,7 +4,7 @@
  * Applied High Density Design Theme
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, useState, useEffect } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { MoneyExchangeProvider } from './context/MoneyExchangeContext';
 import { Header } from './components/layout/Header';
@@ -12,38 +12,43 @@ import { Sidebar } from './components/layout/Sidebar';
 import { ToastNotifications } from './components/common/ToastNotifications';
 import { LoginPage } from './components/auth/LoginPage';
 
-// Super Admin Views
-import { SuperAdminDashboard } from './components/superadmin/SuperAdminDashboard';
-import { AddMerchantView } from './components/superadmin/AddMerchantView';
-import { MerchantsList } from './components/superadmin/MerchantsList';
-import { AppBannersManager } from './components/superadmin/AppBannersManager';
-import { SubscriptionsManager } from './components/superadmin/SubscriptionsManager';
-import { PaymentsAndDues } from './components/superadmin/PaymentsAndDues';
-import { SuperAdminReports } from './components/superadmin/SuperAdminReports';
-import { SuperAdminSettings } from './components/superadmin/SuperAdminSettings';
-import { ContactUsInbox } from './components/superadmin/ContactUsInbox';
-import { SaleItemsManager } from './components/superadmin/SaleItemsManager';
-import { PushNotificationsManager } from './components/superadmin/PushNotificationsManager';
+// Super Admin Views (lazy-loaded to minimize initial requests)
+const SuperAdminDashboard = React.lazy(() => import('./components/superadmin/SuperAdminDashboard').then(m => ({ default: m.SuperAdminDashboard })));
+const AddMerchantView = React.lazy(() => import('./components/superadmin/AddMerchantView').then(m => ({ default: m.AddMerchantView })));
+const MerchantsList = React.lazy(() => import('./components/superadmin/MerchantsList').then(m => ({ default: m.MerchantsList })));
+const AppBannersManager = React.lazy(() => import('./components/superadmin/AppBannersManager').then(m => ({ default: m.AppBannersManager })));
+const SubscriptionsManager = React.lazy(() => import('./components/superadmin/SubscriptionsManager').then(m => ({ default: m.SubscriptionsManager })));
+const PaymentsAndDues = React.lazy(() => import('./components/superadmin/PaymentsAndDues').then(m => ({ default: m.PaymentsAndDues })));
+const SuperAdminReports = React.lazy(() => import('./components/superadmin/SuperAdminReports').then(m => ({ default: m.SuperAdminReports })));
+const SuperAdminSettings = React.lazy(() => import('./components/superadmin/SuperAdminSettings').then(m => ({ default: m.SuperAdminSettings })));
+const ContactUsInbox = React.lazy(() => import('./components/superadmin/ContactUsInbox').then(m => ({ default: m.ContactUsInbox })));
+const SaleItemsManager = React.lazy(() => import('./components/superadmin/SaleItemsManager').then(m => ({ default: m.SaleItemsManager })));
+const PushNotificationsManager = React.lazy(() => import('./components/superadmin/PushNotificationsManager').then(m => ({ default: m.PushNotificationsManager })));
 
 // Merchant Views
-import { MerchantDashboard } from './components/merchant/MerchantDashboard';
-import { StoresManager } from './components/merchant/StoresManager';
-import { BranchesManager } from './components/merchant/BranchesManager';
-import { FlyersManager } from './components/merchant/FlyersManager';
-import { CategoriesManager } from './components/merchant/CategoriesManager';
-import { OfferBannersManager } from './components/merchant/OfferBannersManager';
-import { CouponsManager } from './components/merchant/CouponsManager';
-import { MerchantSubscriptionView } from './components/merchant/MerchantSubscriptionView';
-import { MerchantPaymentsView } from './components/merchant/MerchantPaymentsView';
-import { MerchantProfile } from './components/merchant/MerchantProfile';
-import { MerchantSettings } from './components/merchant/MerchantSettings';
+const MerchantDashboard = React.lazy(() => import('./components/merchant/MerchantDashboard').then(m => ({ default: m.MerchantDashboard })));
+const StoresManager = React.lazy(() => import('./components/merchant/StoresManager').then(m => ({ default: m.StoresManager })));
+const BranchesManager = React.lazy(() => import('./components/merchant/BranchesManager').then(m => ({ default: m.BranchesManager })));
+const FlyersManager = React.lazy(() => import('./components/merchant/FlyersManager').then(m => ({ default: m.FlyersManager })));
+const CategoriesManager = React.lazy(() => import('./components/merchant/CategoriesManager').then(m => ({ default: m.CategoriesManager })));
+const CouponsManager = React.lazy(() => import('./components/merchant/CouponsManager').then(m => ({ default: m.CouponsManager })));
+const MerchantSubscriptionView = React.lazy(() => import('./components/merchant/MerchantSubscriptionView').then(m => ({ default: m.MerchantSubscriptionView })));
+const MerchantPaymentsView = React.lazy(() => import('./components/merchant/MerchantPaymentsView').then(m => ({ default: m.MerchantPaymentsView })));
+const MerchantProfile = React.lazy(() => import('./components/merchant/MerchantProfile').then(m => ({ default: m.MerchantProfile })));
+const MerchantSettings = React.lazy(() => import('./components/merchant/MerchantSettings').then(m => ({ default: m.MerchantSettings })));
 
 // Tour Operator Views
-import { TourPackagesManager } from './components/tour/TourPackagesManager';
-import { TourBookingsManager } from './components/tour/TourBookingsManager';
+const TourPackagesManager = React.lazy(() => import('./components/tour/TourPackagesManager').then(m => ({ default: m.TourPackagesManager })));
+const TourBookingsManager = React.lazy(() => import('./components/tour/TourBookingsManager').then(m => ({ default: m.TourBookingsManager })));
 
 // Money Exchange Views
-import { MoneyExchangeManager } from './components/moneyexchange/MoneyExchangeManager';
+const MoneyExchangeManager = React.lazy(() => import('./components/moneyexchange/MoneyExchangeManager').then(m => ({ default: m.MoneyExchangeManager })));
+
+const ViewFallback: React.FC = () => (
+  <div className="flex items-center justify-center py-20">
+    <div className="w-7 h-7 rounded-full border-2 border-[#1B3FA0] border-t-transparent animate-spin" />
+  </div>
+);
 
 const MainContent: React.FC = () => {
   const { isAuthenticated, role, activeNav } = useApp();
@@ -191,7 +196,9 @@ const MainContent: React.FC = () => {
         {/* Scrollable Main Content Viewport */}
         <div className="flex-1 overflow-y-auto overflow-x-hidden min-h-0 flex flex-col overscroll-contain">
           <div className="p-3 sm:p-6 lg:p-7 pb-10 sm:pb-8 space-y-5 sm:space-y-6 flex-1 min-w-0">
-            {renderActiveView()}
+            <Suspense fallback={<ViewFallback />}>
+              {renderActiveView()}
+            </Suspense>
           </div>
 
           {/* Clean Minimal Footer (scrolls naturally so bottom buttons stay unobstructed on mobile) */}

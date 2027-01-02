@@ -368,8 +368,19 @@ export const detectLocalSubscriptionCurrency = (): ExchangeSubscriptionCurrency 
  * Attempts a lightweight IP country lookup to auto-select the visitor's local
  * subscription currency when timezone/locale is generic (e.g. en-US).
  */
+const IP_CURRENCY_CACHE_KEY = 'xamate_detected_sub_currency';
+
 export const fetchIpSubscriptionCurrency = async (): Promise<ExchangeSubscriptionCurrency | null> => {
   if (typeof fetch === 'undefined') return null;
+  try {
+    const cached = sessionStorage.getItem(IP_CURRENCY_CACHE_KEY) as ExchangeSubscriptionCurrency | null;
+    if (cached && Object.values(COUNTRY_TO_CURRENCY).includes(cached)) {
+      return cached;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 3500);
   try {
@@ -380,7 +391,15 @@ export const fetchIpSubscriptionCurrency = async (): Promise<ExchangeSubscriptio
     if (!res.ok) return null;
     const data = (await res.json()) as { country?: string };
     const code = (data?.country || '').trim().toUpperCase();
-    return COUNTRY_TO_CURRENCY[code] || null;
+    const detected = COUNTRY_TO_CURRENCY[code] || null;
+    if (detected) {
+      try {
+        sessionStorage.setItem(IP_CURRENCY_CACHE_KEY, detected);
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    return detected;
   } catch {
     return null;
   } finally {

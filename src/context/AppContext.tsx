@@ -36,6 +36,7 @@ import {
   INITIAL_CONCERN_REPORTS
 } from '../data/initialData';
 import { cleanExpiredFlyers, cleanExpiredCoupons, cleanExpiredSaleItems } from '../utils/flyerUtils';
+import { getSharedAdminState, setSharedAdminStateCache } from '../lib/adminStateCache';
 
 const ensureDefaultCategories = (list: Category[]): Category[] => {
   const existingNames = new Set<string>();
@@ -77,18 +78,9 @@ const headers = {
   'Content-Type': 'application/json',
 };
 
-async function loadAdminState(): Promise<any | null> {
-  try {
-    const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/app_settings?key=eq.admin_panel_state&select=value`,
-      { headers }
-    );
-    if (!res.ok) return null;
-    const rows = await res.json();
-    return rows?.[0]?.value ?? null;
-  } catch {
-    return null;
-  }
+async function loadAdminState(options?: { force?: boolean; onlyIfChanged?: boolean }): Promise<any | null> {
+  const result = await getSharedAdminState(options);
+  return result.value;
 }
 
 async function syncAdminTables(state: any) {
@@ -191,17 +183,23 @@ function saveAdminState(state: any, delayMs = 800) {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
     try {
-      const existingRemote = await loadAdminState();
+      const existingRemote = await loadAdminState({ onlyIfChanged: true });
       const mergedValue =
         existingRemote && typeof existingRemote === 'object'
           ? { ...existingRemote, ...state }
           : state;
-      const res = await fetch(`${SUPABASE_URL}/rest/v1/app_settings`, {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/app_settings?select=updated_at`, {
         method: 'POST',
-        headers: { ...headers, Prefer: 'resolution=merge-duplicates' },
+        headers: { ...headers, Prefer: 'resolution=merge-duplicates,return=representation' },
         body: JSON.stringify([{ key: 'admin_panel_state', value: mergedValue }]),
       });
       if (res.ok) {
+        try {
+          const savedRows = await res.json();
+          setSharedAdminStateCache(mergedValue, savedRows?.[0]?.updated_at ?? null);
+        } catch {
+          setSharedAdminStateCache(mergedValue);
+        }
         await syncAdminTables(state);
       }
     } catch {}
@@ -524,11 +522,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       return;
     }
-    const remote = await loadAdminState();
+    const { value: remote, changed: remoteChanged } = await getSharedAdminState({
+      force: showToast,
+      onlyIfChanged: !showToast,
+    });
     if (!remote) {
       if (showToast) {
         addToast('warning', 'Could not reach database to sync tour operators.');
       }
+      return;
+    }
+    if (!showToast && !remoteChanged) {
       return;
     }
     let changed = false;
@@ -617,7 +621,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         void syncTourOperatorsFromRemote(false);
       }
     };
-    const interval = setInterval(handleSync, 12000);
+    const interval = setInterval(handleSync, 45000);
     window.addEventListener('focus', handleSync);
     document.addEventListener('visibilitychange', handleSync);
     return () => {

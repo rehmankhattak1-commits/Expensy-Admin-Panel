@@ -11,7 +11,6 @@ import {
   formatSubscriptionAmount,
   getEffectiveConversionRate,
 } from '../../utils/exchangeRates';
-import { motion, AnimatePresence } from 'motion/react';
 import { XamateLogo } from '../common/XamateLogo';
 import { Modal } from '../common/Modal';
 import { 
