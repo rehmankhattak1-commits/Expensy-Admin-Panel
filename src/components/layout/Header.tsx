@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { useMoneyExchange } from '../../context/MoneyExchangeContext';
 import {
   Store,
   ShieldCheck,
@@ -33,6 +34,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileMenu }) => {
     logout,
     currentUser
   } = useApp();
+  const { activeExchange, activeExchangeBranches, selectedBranchId } = useMoneyExchange();
 
   const [showNotifs, setShowNotifs] = useState(false);
   const [showMerchantPicker, setShowMerchantPicker] = useState(false);
@@ -60,12 +62,19 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileMenu }) => {
     'sale-items': 'Sale Items',
     'tour-packages': 'Tour Packages',
     'tour-bookings': 'Tour Bookings',
+    'money-exchange': 'Money Exchange',
     coupons: 'Promo Coupons',
     subscription: 'My Subscription',
     profile: 'Business Profile',
   };
 
-  const currentTitle = navTitles[activeNav] || 'Xamate Control Center';
+  const selectedBranchName =
+    role === 'money_exchange' && selectedBranchId !== 'all'
+      ? activeExchangeBranches.find(b => b.id === selectedBranchId)?.name
+      : undefined;
+  const currentTitle = selectedBranchName
+    ? `Money Exchange • ${selectedBranchName}`
+    : navTitles[activeNav] || 'Xamate Control Center';
 
   return (
     <header className="h-14 sm:h-16 bg-white border-b border-slate-200 flex items-center justify-between gap-1.5 sm:gap-2 px-2.5 sm:px-4 md:px-8 flex-shrink-0 z-30">
@@ -225,7 +234,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileMenu }) => {
         </div>
 
         {/* Reset Demo Data Button */}
-        {role !== 'tour_operator' && (
+        {role !== 'tour_operator' && role !== 'money_exchange' && (
           <button
             id="btn-reset-demo"
             onClick={() => {
@@ -248,14 +257,18 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileMenu }) => {
                 ? 'Alex Thorne'
                 : role === 'tour_operator'
                   ? activeTourOperator?.contactName || activeTourOperator?.operatorName || 'Tour Operator'
-                  : activeMerchant?.ownerName || 'Store Owner'}
+                  : role === 'money_exchange'
+                    ? activeExchange?.contactPerson || activeExchange?.name || 'Money Exchange'
+                    : activeMerchant?.ownerName || 'Store Owner'}
             </p>
             <p className="text-[9px] text-purple-600 mt-1 uppercase tracking-wider font-extrabold">
               {role === 'super_admin'
                 ? 'SUPER ADMINISTRATOR'
                 : role === 'tour_operator'
                   ? activeTourOperator?.operatorName || 'Tour Operator'
-                  : activeMerchant?.businessName || 'Merchant'}
+                  : role === 'money_exchange'
+                    ? activeExchange?.name || 'Money Exchange'
+                    : activeMerchant?.businessName || 'Merchant'}
             </p>
           </div>
           <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-purple-600 text-white flex items-center justify-center font-bold text-[11px] sm:text-xs shadow-xs border border-purple-700 flex-shrink-0">
@@ -263,7 +276,9 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileMenu }) => {
               ? 'AT'
               : role === 'tour_operator'
                 ? (activeTourOperator?.operatorName || 'TO').substring(0, 2).toUpperCase()
-                : activeMerchant?.ownerName?.substring(0, 2).toUpperCase() || 'M'}
+                : role === 'money_exchange'
+                  ? (activeExchange?.name || 'ME').substring(0, 2).toUpperCase()
+                  : activeMerchant?.ownerName?.substring(0, 2).toUpperCase() || 'M'}
           </div>
 
           {/* Sign Out Button */}

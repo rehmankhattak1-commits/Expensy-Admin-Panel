@@ -4,9 +4,10 @@ export interface AuthUser {
   role: UserRole;
   merchantId?: string;
   tourOperatorId?: string;
+  moneyExchangeId?: string;
 }
 
-export type UserRole = 'super_admin' | 'merchant' | 'tour_operator';
+export type UserRole = 'super_admin' | 'merchant' | 'tour_operator' | 'money_exchange';
 
 export type SubscriptionPlanTier = 'Starter' | 'Professional' | 'Enterprise';
 
@@ -291,3 +292,150 @@ export interface TourBooking {
   status: 'pending' | 'confirmed' | 'completed';
   createdAt?: string;
 }
+
+// ==========================================
+// MONEY EXCHANGE MODULE TYPES
+// ==========================================
+
+export type ExchangeCurrencyCode = 'PKR' | 'INR' | 'BDT' | 'PHP' | 'LKR' | 'NPR';
+
+export type ExchangeSubscriptionCurrency =
+  | 'USD'
+  | 'QAR'
+  | 'PKR'
+  | 'INR'
+  | 'BDT'
+  | 'PHP'
+  | 'LKR'
+  | 'NPR'
+  | 'SAR'
+  | 'AED'
+  | 'OMR'
+  | 'BHD'
+  | 'KWD';
+
+export interface CustomExchangeCurrency {
+  code: string; // e.g. 'USD', 'EGP', 'SAR'
+  name: string; // e.g. 'US Dollar'
+  country: string; // e.g. 'United States'
+  flag: string; // e.g. '🇺🇸'
+  sample?: string;
+}
+
+export interface ExchangeCurrencyRates {
+  PKR: number;
+  INR: number;
+  BDT: number;
+  PHP: number;
+  LKR: number;
+  NPR: number;
+  [customCode: string]: number;
+}
+
+export type MoneyExchangePlanType = 'monthly' | 'six_month' | 'yearly' | 'trial' | 'none';
+
+export interface MoneyExchange {
+  id: string;
+  name: string;
+  logo?: string;
+  crNumber: string;
+  contactPerson: string;
+  whatsapp: string;
+  email: string;
+  password?: string;
+  mainOfficeLocation: string;
+  officeType?: 'Main Office' | 'Branch';
+  enabled: boolean;
+  approvalStatus: 'pending' | 'approved' | 'rejected';
+  rejectionReason?: string;
+  verified: boolean;
+  createdAt: string;
+  updatedAt: string;
+  // Subscription fields
+  subscriptionPlan: MoneyExchangePlanType;
+  subscriptionStart?: string; // YYYY-MM-DD
+  subscriptionEnd?: string;   // YYYY-MM-DD
+  subscriptionPaymentStatus: 'paid' | 'unpaid' | 'trial';
+  manualOverrideEnabled?: boolean; // Super Admin manual override to keep live even if expired
+  renewalRequestedAt?: string;
+}
+
+export interface MoneyExchangeBranch {
+  id: string;
+  exchangeId: string;
+  name: string;
+  location: string;
+  mapsLink?: string;
+  contactPerson: string;
+  whatsapp: string;
+  email?: string;
+  type: 'Main Office' | 'Branch';
+  enabled: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MoneyExchangeRatePost {
+  id: string;
+  exchangeId: string;
+  date: string; // YYYY-MM-DD
+  branchId: string; // 'all' or specific branch ID
+  rates: ExchangeCurrencyRates;
+  fee: number;
+  note: string;
+  enabled: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MoneyExchangeSubscriptionSettings {
+  subscriptionRequired: boolean;
+  monthlyPriceQar: number; // Default QAR 500 (USD 137.3626 @ 3.64 peg)
+  yearlyPriceQar: number | null; // Default QAR 6000 (USD 1,648.3512 = 12 x monthly)
+  defaultTrialDays: number;
+  conversionRatesFromQar: Record<ExchangeSubscriptionCurrency, number>;
+  customCurrencies?: CustomExchangeCurrency[];
+  updatedAt: string;
+}
+
+export interface PublishedExchangeBranchRate {
+  branchId: string;
+  branchName: string;
+  type: 'Main Office' | 'Branch';
+  location: string;
+  mapsLink?: string;
+  whatsapp: string;
+  rates: ExchangeCurrencyRates;
+  fee: number;
+  note: string;
+}
+
+export interface PublishedExchangeRateItem {
+  id: string;
+  name: string;
+  logo?: string;
+  branches: number;
+  verified: boolean;
+  fee: number;
+  note: string;
+  whatsapp: string;
+  email: string;
+  crNumber: string;
+  contactPerson: string;
+  mainOfficeLocation: string;
+  updatedAt: string;
+  rates: ExchangeCurrencyRates;
+  branchRates: PublishedExchangeBranchRate[];
+}
+
+export interface MoneyExchangeDailyMetric {
+  id: string;
+  exchangeId: string;
+  branchId: string; // specific branch ID or 'all'
+  date: string; // YYYY-MM-DD
+  rateViews: number;
+  whatsappClicks: number;
+  locationClicks: number;
+  updatedAt?: string;
+}
+

@@ -26,8 +26,11 @@ import {
   Zap,
   Compass,
   CalendarCheck,
-  Bell
+  Bell,
+  ArrowLeftRight,
+  MapPin
 } from 'lucide-react';
+import { useMoneyExchange } from '../../context/MoneyExchangeContext';
 
 interface SidebarProps {
   isMobileOpen: boolean;
@@ -43,6 +46,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onToggleCollapse
 }) => {
   const { role, activeNav, setActiveNav, activeMerchant, activeTourOperator, logout, currentUser, setRole, concernReports, tourOperators, tourBookings } = useApp();
+  const {
+    pendingExchangesCount,
+    activeExchange,
+    activeExchangeBranches,
+    selectedBranchId,
+    setSelectedBranchId,
+    requestedWorkspaceTab,
+    requestWorkspaceTab,
+  } = useMoneyExchange();
 
   const openContactCount = (concernReports || []).filter(
     (r: any) =>
@@ -73,6 +85,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'sale-items', label: 'Sale Items', icon: Zap },
     { id: 'tour-packages', label: 'Tour Packages', icon: Compass },
     { id: 'tour-bookings', label: 'Bookings', icon: CalendarCheck },
+    { id: 'money-exchange', label: 'Money Exchange', icon: ArrowLeftRight },
     { id: 'subscriptions', label: 'Subscriptions', icon: CreditCard },
     { id: 'payments', label: 'Payments & Dues', icon: Receipt },
     { id: 'contact-us', label: 'Contact Us Inbox', icon: Inbox },
@@ -99,12 +112,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'tour-bookings', label: 'Bookings', icon: CalendarCheck },
   ];
 
+  const moneyExchangeNav = [
+    { id: 'money-exchange', label: 'Money Exchange', icon: ArrowLeftRight },
+  ];
+
   const currentNavItems =
     role === 'super_admin'
       ? superAdminNav
       : role === 'tour_operator'
         ? tourOperatorNav
-        : merchantNav;
+        : role === 'money_exchange'
+          ? moneyExchangeNav
+          : merchantNav;
 
   return (
     <>
@@ -164,7 +183,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 ? 'Super Admin Mode'
                 : role === 'tour_operator'
                   ? activeTourOperator?.operatorName || 'Tour Operator'
-                  : activeMerchant?.businessName || 'Store Panel'
+                  : role === 'money_exchange'
+                    ? activeExchange?.name || 'Money Exchange'
+                    : activeMerchant?.businessName || 'Store Panel'
             }
           >
             <div className="p-1.5 rounded-md bg-white/20 text-white flex-shrink-0">
@@ -172,20 +193,30 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <ShieldAlert className="w-4 h-4 text-white" />
               ) : role === 'tour_operator' ? (
                 <Compass className="w-4 h-4 text-white" />
+              ) : role === 'money_exchange' ? (
+                <ArrowLeftRight className="w-4 h-4 text-white" />
               ) : (
                 <Store className="w-4 h-4 text-white" />
               )}
             </div>
             <div className={`truncate min-w-0 ${isCollapsed ? 'lg:hidden' : ''}`}>
               <span className="text-[11px] font-medium text-blue-200/90 block leading-tight">
-                {role === 'super_admin' ? 'System Portal' : role === 'tour_operator' ? 'Tour Operator' : 'Merchant Store'}
+                {role === 'super_admin'
+                  ? 'System Portal'
+                  : role === 'tour_operator'
+                    ? 'Tour Operator'
+                    : role === 'money_exchange'
+                      ? 'Money Exchange'
+                      : 'Merchant Store'}
               </span>
               <span className="text-xs font-semibold text-white truncate block mt-0.5">
                 {role === 'super_admin'
                   ? 'Super Admin'
                   : role === 'tour_operator'
                     ? activeTourOperator?.operatorName || 'Tour Panel'
-                    : activeMerchant?.businessName || 'Store Panel'}
+                    : role === 'money_exchange'
+                      ? activeExchange?.name || 'Exchange Portal'
+                      : activeMerchant?.businessName || 'Store Panel'}
               </span>
             </div>
           </div>
@@ -212,17 +243,29 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* Navigation Section */}
         <nav className={`flex-1 py-3 px-3 space-y-1 overflow-y-auto ${isCollapsed ? 'lg:px-2' : ''}`}>
           <div className={`text-[11px] font-medium text-slate-400 px-3 py-1.5 ${isCollapsed ? 'lg:hidden' : ''}`}>
-            {role === 'super_admin' ? 'Menu' : role === 'tour_operator' ? 'Tour Menu' : 'Store Menu'}
+            {role === 'super_admin'
+              ? 'Menu'
+              : role === 'tour_operator'
+                ? 'Tour Menu'
+                : role === 'money_exchange'
+                  ? 'Exchange Menu'
+                  : 'Store Menu'}
           </div>
           {currentNavItems.map(item => {
             const Icon = item.icon;
-            const isActive = activeNav === item.id;
+            const isActive =
+              role === 'money_exchange'
+                ? activeNav === item.id && requestedWorkspaceTab !== 'analytics'
+                : activeNav === item.id;
             return (
               <button
                 key={item.id}
                 id={`nav-item-${item.id}`}
                 onClick={() => {
                   setActiveNav(item.id);
+                  if (role === 'money_exchange' && item.id === 'money-exchange') {
+                    requestWorkspaceTab('profile');
+                  }
                   onCloseMobile();
                 }}
                 title={item.label}
@@ -251,14 +294,130 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     {pendingTourBookingsCount}
                   </span>
                 )}
+                {item.id === 'money-exchange' && role === 'super_admin' && pendingExchangesCount > 0 && (
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-slate-950 shrink-0 ${isCollapsed ? 'lg:hidden' : ''}`}>
+                    {pendingExchangesCount}
+                  </span>
+                )}
               </button>
             );
           })}
+
+          {/* Money Exchange Quick Analytics & Branch Switcher */}
+          {role === 'money_exchange' && (
+            <div className="pt-2 space-y-1">
+              <button
+                id="nav-item-mex-analytics"
+                type="button"
+                onClick={() => {
+                  setActiveNav('money-exchange');
+                  requestWorkspaceTab('analytics');
+                  onCloseMobile();
+                }}
+                title="Visitor Analytics"
+                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors text-left cursor-pointer ${
+                  isCollapsed ? 'lg:justify-center lg:px-2' : ''
+                } ${
+                  requestedWorkspaceTab === 'analytics'
+                    ? 'bg-[#2563EB] text-white font-semibold shadow-xs'
+                    : 'text-slate-300 hover:bg-white/10 hover:text-white font-medium'
+                }`}
+              >
+                <BarChart3
+                  className={`w-[18px] h-[18px] flex-shrink-0 ${
+                    requestedWorkspaceTab === 'analytics' ? 'text-white' : 'text-slate-400'
+                  }`}
+                />
+                <span className={`truncate flex-1 ${isCollapsed ? 'lg:hidden' : ''}`}>
+                  Visitor Analytics
+                </span>
+              </button>
+
+              <div className={`pt-4 pb-1 px-3 flex items-center justify-between ${isCollapsed ? 'lg:hidden' : ''}`}>
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  Branches ({activeExchangeBranches.length})
+                </span>
+              </div>
+
+              {/* All Branches Item */}
+              <button
+                id="sidebar-branch-all"
+                type="button"
+                onClick={() => {
+                  setSelectedBranchId('all');
+                  setActiveNav('money-exchange');
+                  onCloseMobile();
+                }}
+                title="All Branches"
+                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition-colors text-left cursor-pointer ${
+                  isCollapsed ? 'lg:justify-center lg:px-2' : ''
+                } ${
+                  selectedBranchId === 'all'
+                    ? 'bg-white/15 text-white font-bold border border-white/15'
+                    : 'text-slate-300 hover:bg-white/10 hover:text-white font-medium'
+                }`}
+              >
+                <GitBranch className="w-4 h-4 flex-shrink-0 text-blue-300" />
+                <span className={`truncate flex-1 ${isCollapsed ? 'lg:hidden' : ''}`}>
+                  All Branches
+                </span>
+              </button>
+
+              {/* Individual Branch Items */}
+              {activeExchangeBranches.length === 0 ? (
+                <p className={`px-3 py-1.5 text-[11px] text-slate-500 ${isCollapsed ? 'lg:hidden' : ''}`}>
+                  No branches added yet
+                </p>
+              ) : (
+                activeExchangeBranches.map(b => {
+                  const isBranchActive = selectedBranchId === b.id;
+                  return (
+                    <button
+                      key={b.id}
+                      id={`sidebar-branch-${b.id}`}
+                      type="button"
+                      onClick={() => {
+                        setSelectedBranchId(b.id);
+                        setActiveNav('money-exchange');
+                        onCloseMobile();
+                      }}
+                      title={`${b.name} (${b.type})`}
+                      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition-colors text-left cursor-pointer ${
+                        isCollapsed ? 'lg:justify-center lg:px-2' : ''
+                      } ${
+                        isBranchActive
+                          ? 'bg-[#1FA36B]/25 text-white font-bold border border-[#1FA36B]/50'
+                          : 'text-slate-300 hover:bg-white/10 hover:text-white font-medium'
+                      }`}
+                    >
+                      <MapPin
+                        className={`w-3.5 h-3.5 flex-shrink-0 ${
+                          isBranchActive ? 'text-emerald-300' : 'text-slate-400'
+                        }`}
+                      />
+                      <div className={`min-w-0 flex-1 ${isCollapsed ? 'lg:hidden' : ''}`}>
+                        <span className="block truncate">{b.name}</span>
+                        <span className="block text-[10px] text-slate-400 leading-tight truncate">
+                          {b.type}
+                        </span>
+                      </div>
+                      <span
+                        className={`w-2 h-2 rounded-full shrink-0 ${
+                          b.enabled ? 'bg-emerald-400' : 'bg-slate-500'
+                        } ${isCollapsed ? 'lg:hidden' : ''}`}
+                        title={b.enabled ? 'Enabled' : 'Disabled'}
+                      />
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          )}
         </nav>
 
         {/* Quota / Status Card & Sign Out Footer */}
         <div className={`p-4 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-slate-800 mt-auto space-y-3 flex-shrink-0 ${isCollapsed ? 'lg:p-2' : ''}`}>
-          {role !== 'tour_operator' && (
+          {role !== 'tour_operator' && role !== 'money_exchange' && (
             <div className={`bg-black/15 rounded-lg p-3 text-xs border border-slate-800 ${isCollapsed ? 'lg:hidden' : ''}`}>
               <p className="text-slate-200 font-semibold mb-1">
                 {role === 'super_admin' ? 'System Capacity' : 'Subscription Quota'}

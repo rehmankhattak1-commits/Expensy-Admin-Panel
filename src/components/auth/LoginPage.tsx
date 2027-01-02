@@ -1,7 +1,16 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { UserRole, TourOperatorPlanTier } from '../../types';
+import { useMoneyExchange } from '../../context/MoneyExchangeContext';
+import { UserRole, TourOperatorPlanTier, ExchangeSubscriptionCurrency } from '../../types';
 import { TOUR_OPERATOR_PLANS, getTourPlanByTier, addMonthsToDate } from '../../data/tourPlans';
+import {
+  QAR_PER_USD,
+  SUBSCRIPTION_COUNTRY_LIST,
+  detectLocalSubscriptionCurrency,
+  fetchIpSubscriptionCurrency,
+  formatSubscriptionAmount,
+  getEffectiveConversionRate,
+} from '../../utils/exchangeRates';
 import { motion, AnimatePresence } from 'motion/react';
 import { XamateLogo } from '../common/XamateLogo';
 import { Modal } from '../common/Modal';
@@ -27,7 +36,10 @@ import {
   Phone,
   MapPin,
   UserPlus,
-  User
+  User,
+  ArrowLeftRight,
+  Crown,
+  Clock
 } from 'lucide-react';
 
 const ADMIN_PASSWORD_STORAGE_KEY = 'expensy_admin_password';
@@ -44,10 +56,17 @@ export const LoginPage: React.FC = () => {
     updateTourOperator,
     addToast
   } = useApp();
+  const {
+    exchanges,
+    subscriptionSettings,
+    publishedExchangeRates,
+    addExchange,
+    updateExchange,
+  } = useMoneyExchange();
 
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
   const [activeTab, setActiveTab] = useState<UserRole>('super_admin');
-  const [signupType, setSignupType] = useState<'merchant' | 'tour_operator'>('merchant');
+  const [signupType, setSignupType] = useState<'merchant' | 'tour_operator' | 'money_exchange'>('merchant');
   
   // Super Admin Credentials
   const getStoredAdminPassword = () => {
@@ -72,6 +91,11 @@ export const LoginPage: React.FC = () => {
   const [operatorEmail, setOperatorEmail] = useState(tourOperators[0]?.email || '');
   const [operatorPassword, setOperatorPassword] = useState('');
 
+  // Money Exchange Credentials
+  const [selectedExchangeId, setSelectedExchangeId] = useState(exchanges[0]?.id || '');
+  const [exchangeEmail, setExchangeEmail] = useState(exchanges[0]?.email || '');
+  const [exchangePassword, setExchangePassword] = useState('');
+
   // Sign Up Form State
   const [signupBusinessName, setSignupBusinessName] = useState('');
   const [signupOwnerName, setSignupOwnerName] = useState('');
@@ -80,6 +104,27 @@ export const LoginPage: React.FC = () => {
   const [signupPhone, setSignupPhone] = useState('');
   const [signupPassword, setSignupPassword] = useState('');
   const [signupTourPlan, setSignupTourPlan] = useState<TourOperatorPlanTier>('1-Year Package');
+  // Money Exchange Signup Extra Fields
+  const [signupCrNumber, setSignupCrNumber] = useState('');
+  const [signupMainOfficeLocation, setSignupMainOfficeLocation] = useState('');
+  const [signupFirstBranchLocation, setSignupFirstBranchLocation] = useState('');
+  const [signupExchangeCountry, setSignupExchangeCountry] = useState<ExchangeSubscriptionCurrency>(() =>
+    detectLocalSubscriptionCurrency()
+  );
+  const userPickedSignupCurrencyRef = useRef(false);
+  const [signupExchangePlan, setSignupExchangePlan] = useState<'monthly' | 'six_month' | 'yearly'>('monthly');
+
+  useEffect(() => {
+    let active = true;
+    void fetchIpSubscriptionCurrency().then(detected => {
+      if (active && detected && !userPickedSignupCurrencyRef.current) {
+        setSignupExchangeCountry(detected);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Forgot Password Modal State
   const [isForgotOpen, setIsForgotOpen] = useState(false);
@@ -88,6 +133,7 @@ export const LoginPage: React.FC = () => {
   const [resetRole, setResetRole] = useState<UserRole>('super_admin');
   const [resetMerchantId, setResetMerchantId] = useState<string | null>(null);
   const [resetOperatorId, setResetOperatorId] = useState<string | null>(null);
+  const [resetExchangeId, setResetExchangeId] = useState<string | null>(null);
   const [generatedCode, setGeneratedCode] = useState('');
   const [enteredCode, setEnteredCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -101,10 +147,13 @@ export const LoginPage: React.FC = () => {
         ? adminEmail
         : activeTab === 'tour_operator'
           ? operatorEmail
-          : merchantEmail
+          : activeTab === 'money_exchange'
+            ? exchangeEmail
+            : merchantEmail
     );
     setResetMerchantId(null);
     setResetOperatorId(null);
+    setResetExchangeId(null);
     setGeneratedCode('');
     setEnteredCode('');
     setNewPassword('');
@@ -129,6 +178,7 @@ export const LoginPage: React.FC = () => {
       }
       setResetMerchantId(null);
       setResetOperatorId(null);
+      setResetExchangeId(null);
     } else if (resetRole === 'tour_operator') {
       const matched = tourOperators.find(
         op => op.email.toLowerCase() === cleaned || (op.username || '').toLowerCase() === cleaned
@@ -139,6 +189,18 @@ export const LoginPage: React.FC = () => {
       }
       setResetOperatorId(matched.id);
       setResetMerchantId(null);
+      setResetExchangeId(null);
+    } else if (resetRole === 'money_exchange') {
+      const matched = exchanges.find(
+        ex => ex.email.toLowerCase() === cleaned
+      );
+      if (!matched) {
+        addToast('error', 'No Money Exchange account found with that email.');
+        return;
+      }
+      setResetExchangeId(matched.id);
+      setResetMerchantId(null);
+      setResetOperatorId(null);
     } else {
       const matched = merchants.find(
         m => m.email.toLowerCase() === cleaned || (m.username || '').toLowerCase() === cleaned
@@ -149,6 +211,7 @@ export const LoginPage: React.FC = () => {
       }
       setResetMerchantId(matched.id);
       setResetOperatorId(null);
+      setResetExchangeId(null);
     }
 
     const code = String(Math.floor(100000 + Math.random() * 900000));
@@ -186,6 +249,11 @@ export const LoginPage: React.FC = () => {
       setSelectedOperatorId(resetOperatorId);
       setOperatorPassword(newPassword);
       addToast('success', 'Tour Operator password updated successfully.');
+    } else if (resetRole === 'money_exchange' && resetExchangeId) {
+      updateExchange(resetExchangeId, { password: newPassword });
+      setSelectedExchangeId(resetExchangeId);
+      setExchangePassword(newPassword);
+      addToast('success', 'Money Exchange password updated successfully.');
     } else if (resetMerchantId) {
       updateMerchant(resetMerchantId, { password: newPassword });
       setSelectedMerchantId(resetMerchantId);
@@ -209,6 +277,14 @@ export const LoginPage: React.FC = () => {
     const op = tourOperators.find(item => item.id === opId);
     if (op) {
       setOperatorEmail(op.username || op.email);
+    }
+  };
+
+  const handleExchangeSelect = (exId: string) => {
+    setSelectedExchangeId(exId);
+    const ex = exchanges.find(item => item.id === exId);
+    if (ex) {
+      setExchangeEmail(ex.email);
     }
   };
 
@@ -252,6 +328,27 @@ export const LoginPage: React.FC = () => {
         return;
       }
       login('tour_operator', matched.email, undefined, matched.id);
+    } else if (activeTab === 'money_exchange') {
+      const cleanedEmail = exchangeEmail.trim().toLowerCase();
+      if (!cleanedEmail || !exchangePassword) {
+        addToast('error', 'Please enter your Money Exchange email and password.');
+        return;
+      }
+      const matched =
+        exchanges.find(ex => ex.email.toLowerCase() === cleanedEmail) ||
+        exchanges.find(ex => ex.id === selectedExchangeId);
+
+      if (!matched) {
+        addToast('error', 'No Money Exchange account found. Please sign up first.');
+        return;
+      }
+      const isUserMatch = cleanedEmail === matched.email.toLowerCase();
+      const expectedPass = matched.password || '';
+      if (!isUserMatch || (expectedPass && exchangePassword !== expectedPass)) {
+        addToast('error', 'Invalid Money Exchange credentials. Please check your email and password.');
+        return;
+      }
+      login('money_exchange', matched.email, undefined, undefined, matched.id);
     } else {
       if (!merchantEmail || !merchantPassword) {
         addToast('error', 'Please enter merchant email/username and password.');
@@ -319,7 +416,7 @@ export const LoginPage: React.FC = () => {
         password,
       });
       login('merchant', created.email, created.id);
-    } else {
+    } else if (signupType === 'tour_operator') {
       const exists = tourOperators.some(op => op.email.toLowerCase() === email);
       if (exists) {
         addToast('error', 'A Tour Operator account with this email already exists.');
@@ -346,6 +443,32 @@ export const LoginPage: React.FC = () => {
         currency: settings.currencyCode || 'USD',
       });
       login('tour_operator', created.email, undefined, created.id);
+    } else if (signupType === 'money_exchange') {
+      const crNumber = signupCrNumber.trim();
+      const mainOfficeLocation = signupMainOfficeLocation.trim();
+      if (!crNumber || !mainOfficeLocation) {
+        addToast('error', 'Please enter your CR Number and Main Office Location.');
+        return;
+      }
+      const exists = exchanges.some(ex => ex.email.toLowerCase() === email);
+      if (exists) {
+        addToast('error', 'A Money Exchange account with this email already exists.');
+        return;
+      }
+      const created = addExchange({
+        name: businessName,
+        crNumber,
+        contactPerson: ownerName,
+        whatsapp: phone,
+        email,
+        password,
+        mainOfficeLocation,
+        officeType: 'Main Office',
+        firstBranchLocation: signupFirstBranchLocation.trim() || undefined,
+        autoApprove: false,
+        preferredPlan: signupExchangePlan,
+      });
+      login('money_exchange', created.email, undefined, undefined, created.id);
     }
   };
 
@@ -355,6 +478,7 @@ export const LoginPage: React.FC = () => {
 
   const selectedMerchant = merchants.find(m => m.id === selectedMerchantId) || merchants[0];
   const selectedOperator = tourOperators.find(op => op.id === selectedOperatorId) || tourOperators[0];
+  const selectedExchange = exchanges.find(ex => ex.id === selectedExchangeId) || exchanges[0];
 
   return (
     <div className="min-h-[100dvh] w-full bg-slate-950 flex items-center justify-center p-4 sm:p-6 md:p-10 relative overflow-y-auto select-none font-sans">
@@ -460,7 +584,7 @@ export const LoginPage: React.FC = () => {
                   <p className="text-sm text-slate-500 mt-1">
                     {authMode === 'signin'
                       ? 'Select your account type to continue'
-                      : 'Choose Merchant or Tour Operator to register'}
+                      : 'Choose Merchant, Tour Operator, or Money Exchange'}
                   </p>
                 </div>
                 <div className="inline-flex p-1 bg-slate-100 rounded-xl border border-slate-200/80 self-start sm:self-auto shrink-0">
@@ -493,12 +617,12 @@ export const LoginPage: React.FC = () => {
               </div>
 
               {authMode === 'signin' ? (
-                <div className="p-1 bg-slate-100 rounded-xl grid grid-cols-3 items-center gap-1 border border-slate-200/80 w-full">
+                <div className="p-1 bg-slate-100 rounded-xl grid grid-cols-2 sm:grid-cols-4 items-center gap-1 border border-slate-200/80 w-full">
                   <button
                     id="login-tab-superadmin"
                     type="button"
                     onClick={() => setActiveTab('super_admin')}
-                    className={`px-2 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                    className={`px-2 py-2.5 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
                       activeTab === 'super_admin'
                         ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
                         : 'text-slate-500 hover:text-slate-800'
@@ -512,7 +636,7 @@ export const LoginPage: React.FC = () => {
                     id="login-tab-merchant"
                     type="button"
                     onClick={() => setActiveTab('merchant')}
-                    className={`px-2 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                    className={`px-2 py-2.5 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
                       activeTab === 'merchant'
                         ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
                         : 'text-slate-500 hover:text-slate-800'
@@ -526,7 +650,7 @@ export const LoginPage: React.FC = () => {
                     id="login-tab-tour-operator"
                     type="button"
                     onClick={() => setActiveTab('tour_operator')}
-                    className={`px-2 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                    className={`px-2 py-2.5 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
                       activeTab === 'tour_operator'
                         ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
                         : 'text-slate-500 hover:text-slate-800'
@@ -535,14 +659,28 @@ export const LoginPage: React.FC = () => {
                     <Compass className={`w-4 h-4 shrink-0 ${activeTab === 'tour_operator' ? 'text-[#2563EB]' : 'text-slate-400'}`} />
                     <span className="truncate">Tour Op</span>
                   </button>
+
+                  <button
+                    id="login-tab-money-exchange"
+                    type="button"
+                    onClick={() => setActiveTab('money_exchange')}
+                    className={`px-2 py-2.5 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                      activeTab === 'money_exchange'
+                        ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    <ArrowLeftRight className={`w-4 h-4 shrink-0 ${activeTab === 'money_exchange' ? 'text-[#1B3FA0]' : 'text-slate-400'}`} />
+                    <span className="truncate">Exchange</span>
+                  </button>
                 </div>
               ) : (
-                <div className="p-1 bg-slate-100 rounded-xl grid grid-cols-2 items-center gap-1 border border-slate-200/80 w-full">
+                <div className="p-1 bg-slate-100 rounded-xl grid grid-cols-1 sm:grid-cols-3 items-center gap-1 border border-slate-200/80 w-full">
                   <button
                     id="signup-type-merchant"
                     type="button"
                     onClick={() => setSignupType('merchant')}
-                    className={`px-3 py-2.5 rounded-lg text-sm font-semibold transition-all flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer ${
+                    className={`px-2.5 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
                       signupType === 'merchant'
                         ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
                         : 'text-slate-500 hover:text-slate-800'
@@ -556,7 +694,7 @@ export const LoginPage: React.FC = () => {
                     id="signup-type-tour-operator"
                     type="button"
                     onClick={() => setSignupType('tour_operator')}
-                    className={`px-3 py-2.5 rounded-lg text-sm font-semibold transition-all flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer ${
+                    className={`px-2.5 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
                       signupType === 'tour_operator'
                         ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
                         : 'text-slate-500 hover:text-slate-800'
@@ -564,6 +702,20 @@ export const LoginPage: React.FC = () => {
                   >
                     <Compass className={`w-4 h-4 shrink-0 ${signupType === 'tour_operator' ? 'text-[#2563EB]' : 'text-slate-400'}`} />
                     Tour Operator
+                  </button>
+
+                  <button
+                    id="signup-type-money-exchange"
+                    type="button"
+                    onClick={() => setSignupType('money_exchange')}
+                    className={`px-2.5 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                      signupType === 'money_exchange'
+                        ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    <ArrowLeftRight className={`w-4 h-4 shrink-0 ${signupType === 'money_exchange' ? 'text-[#1B3FA0]' : 'text-slate-400'}`} />
+                    Money Exchange
                   </button>
                 </div>
               )}
@@ -614,15 +766,194 @@ export const LoginPage: React.FC = () => {
                   </div>
                 )}
 
+                {signupType === 'money_exchange' && (() => {
+                  const countryMeta =
+                    SUBSCRIPTION_COUNTRY_LIST.find(c => c.currency === signupExchangeCountry) ||
+                    SUBSCRIPTION_COUNTRY_LIST[0];
+                  const { rate, source } = getEffectiveConversionRate(
+                    countryMeta.currency,
+                    subscriptionSettings,
+                    publishedExchangeRates
+                  );
+                  const monthlyQar = subscriptionSettings.monthlyPriceQar;
+                  const sixMonthQar = monthlyQar * 6;
+                  const yearlyQar = subscriptionSettings.yearlyPriceQar || monthlyQar * 12;
+                  const monthlyBaseUsd = (monthlyQar / QAR_PER_USD).toFixed(4);
+                  const sixMonthBaseUsd = (sixMonthQar / QAR_PER_USD).toLocaleString('en-US', {
+                    minimumFractionDigits: 4,
+                    maximumFractionDigits: 4,
+                  });
+                  const yearlyBaseUsd = (yearlyQar / QAR_PER_USD).toLocaleString('en-US', {
+                    minimumFractionDigits: 4,
+                    maximumFractionDigits: 4,
+                  });
+
+                  return (
+                    <div className="bg-slate-50/90 rounded-2xl border border-slate-200 p-3.5 sm:p-4 space-y-3">
+                      {/* Card Header */}
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <div className="p-2 rounded-xl bg-[#0E2566] text-white shrink-0">
+                            <Crown className="w-4 h-4" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <h4 className="text-sm font-extrabold text-[#0E2566]">
+                                Subscription Plans
+                              </h4>
+                              <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase bg-blue-100 text-[#1B3FA0] border border-blue-200">
+                                Approval Required
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-slate-500 mt-0.5">
+                              Choose your preferred package (Monthly, 6 Months, or Yearly)
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Currency Selector */}
+                      <select
+                        id="select-signup-mex-currency"
+                        aria-label="Preview subscription price currency"
+                        value={signupExchangeCountry}
+                        onChange={e => {
+                          userPickedSignupCurrencyRef.current = true;
+                          setSignupExchangeCountry(e.target.value as ExchangeSubscriptionCurrency);
+                        }}
+                        className="w-full px-3 py-2 text-xs font-bold border border-slate-200 rounded-xl bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#1B3FA0]/25"
+                      >
+                        {SUBSCRIPTION_COUNTRY_LIST.map(c => (
+                          <option key={c.currency} value={c.currency}>
+                            {c.country} ({c.currency})
+                          </option>
+                        ))}
+                      </select>
+
+                      {/* Selectable Package Cards: Monthly, 6-Month, Yearly */}
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        {/* Monthly Plan */}
+                        <button
+                          type="button"
+                          id="btn-signup-mex-plan-monthly"
+                          onClick={() => setSignupExchangePlan('monthly')}
+                          className={`p-3 rounded-xl border text-left flex items-center justify-between gap-2 transition-all cursor-pointer ${
+                            signupExchangePlan === 'monthly'
+                              ? 'bg-white border-[#1B3FA0] ring-2 ring-[#1B3FA0]/20 shadow-xs'
+                              : 'bg-white border-slate-200/90 hover:border-slate-300'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <p className="text-[10px] font-bold uppercase text-slate-500">
+                              Monthly Plan
+                            </p>
+                            <p className="text-base font-black text-[#0E2566] leading-tight mt-0.5">
+                              {formatSubscriptionAmount(
+                                monthlyQar,
+                                countryMeta.currency,
+                                rate,
+                                countryMeta.decimals
+                              )}
+                            </p>
+                            <p className="text-[10px] text-slate-400 font-mono mt-0.5 leading-snug">
+                              Base: USD {monthlyBaseUsd} (QAR {monthlyQar.toFixed(2)}) •{' '}
+                              {source === 'live' ? 'Live Rate' : 'Admin Rate'}
+                            </p>
+                          </div>
+                          <CheckCircle2
+                            className={`w-5 h-5 shrink-0 ${
+                              signupExchangePlan === 'monthly' ? 'text-[#1B3FA0]' : 'text-slate-300'
+                            }`}
+                          />
+                        </button>
+
+                        {/* 6-Month Plan (6×) */}
+                        <button
+                          type="button"
+                          id="btn-signup-mex-plan-6month"
+                          onClick={() => setSignupExchangePlan('six_month')}
+                          className={`p-3 rounded-xl border text-left flex items-center justify-between gap-2 transition-all cursor-pointer ${
+                            signupExchangePlan === 'six_month'
+                              ? 'bg-white border-[#1B3FA0] ring-2 ring-[#1B3FA0]/20 shadow-xs'
+                              : 'bg-white border-slate-200/90 hover:border-slate-300'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <p className="text-[10px] font-bold uppercase text-slate-500">
+                              6-Month Plan (6×)
+                            </p>
+                            <p className="text-base font-black text-[#1B3FA0] leading-tight mt-0.5">
+                              {formatSubscriptionAmount(
+                                sixMonthQar,
+                                countryMeta.currency,
+                                rate,
+                                countryMeta.decimals
+                              )}
+                            </p>
+                            <p className="text-[10px] text-slate-400 font-mono mt-0.5 leading-snug">
+                              Base: USD {sixMonthBaseUsd} (QAR {sixMonthQar.toFixed(2)})
+                            </p>
+                          </div>
+                          <Clock
+                            className={`w-5 h-5 shrink-0 ${
+                              signupExchangePlan === 'six_month' ? 'text-[#1B3FA0]' : 'text-slate-300'
+                            }`}
+                          />
+                        </button>
+
+                        {/* Yearly Plan (12×) */}
+                        <button
+                          type="button"
+                          id="btn-signup-mex-plan-yearly"
+                          onClick={() => setSignupExchangePlan('yearly')}
+                          className={`p-3 rounded-xl border text-left flex items-center justify-between gap-2 transition-all cursor-pointer ${
+                            signupExchangePlan === 'yearly'
+                              ? 'bg-white border-[#1FA36B] ring-2 ring-[#1FA36B]/20 shadow-xs'
+                              : 'bg-white border-slate-200/90 hover:border-slate-300'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <p className="text-[10px] font-bold uppercase text-slate-500">
+                              Yearly Plan (12×)
+                            </p>
+                            <p className="text-base font-black text-[#1FA36B] leading-tight mt-0.5">
+                              {formatSubscriptionAmount(
+                                yearlyQar,
+                                countryMeta.currency,
+                                rate,
+                                countryMeta.decimals
+                              )}
+                            </p>
+                            <p className="text-[10px] text-slate-400 font-mono mt-0.5 leading-snug">
+                              Base: USD {yearlyBaseUsd} (QAR {yearlyQar.toFixed(2)})
+                            </p>
+                          </div>
+                          <Crown
+                            className={`w-5 h-5 shrink-0 ${
+                              signupExchangePlan === 'yearly' ? 'text-[#1FA36B]' : 'text-slate-300'
+                            }`}
+                          />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })()}
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
                       {signupType === 'merchant' ? (
                         <Building2 className="w-3.5 h-3.5 text-slate-400" />
-                      ) : (
+                      ) : signupType === 'tour_operator' ? (
                         <Compass className="w-3.5 h-3.5 text-slate-400" />
+                      ) : (
+                        <ArrowLeftRight className="w-3.5 h-3.5 text-[#1B3FA0]" />
                       )}
-                      {signupType === 'merchant' ? 'Store / Business Name *' : 'Operator / Agency Name *'}
+                      {signupType === 'merchant'
+                        ? 'Store / Business Name *'
+                        : signupType === 'tour_operator'
+                          ? 'Operator / Agency Name *'
+                          : 'Exchange Name *'}
                     </label>
                     <input
                       id="input-signup-business"
@@ -630,15 +961,38 @@ export const LoginPage: React.FC = () => {
                       required
                       value={signupBusinessName}
                       onChange={e => setSignupBusinessName(e.target.value)}
-                      placeholder={signupType === 'merchant' ? 'e.g. Fresh Mart' : 'e.g. Horizon Tours'}
+                      placeholder={
+                        signupType === 'merchant'
+                          ? 'e.g. Fresh Mart'
+                          : signupType === 'tour_operator'
+                            ? 'e.g. Horizon Tours'
+                            : 'e.g. Al Zaman Exchange'
+                      }
                       className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl bg-slate-50/70 focus:ring-2 focus:ring-[#2563EB]/25 focus:border-[#2563EB] focus:outline-none"
                     />
                   </div>
 
+                  {signupType === 'money_exchange' && (
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
+                        <Building2 className="w-3.5 h-3.5 text-slate-400" /> CR Number *
+                      </label>
+                      <input
+                        id="input-signup-cr"
+                        type="text"
+                        required
+                        value={signupCrNumber}
+                        onChange={e => setSignupCrNumber(e.target.value)}
+                        placeholder="e.g. CR-12345"
+                        className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl bg-slate-50/70 focus:ring-2 focus:ring-[#1B3FA0]/25 focus:border-[#1B3FA0] focus:outline-none"
+                      />
+                    </div>
+                  )}
+
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
                       <User className="w-3.5 h-3.5 text-slate-400" />
-                      {signupType === 'merchant' ? 'Owner Name *' : 'Contact Person *'}
+                      {signupType === 'merchant' ? 'Owner Name *' : 'Contact Person Name *'}
                     </label>
                     <input
                       id="input-signup-owner"
@@ -668,7 +1022,8 @@ export const LoginPage: React.FC = () => {
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
-                      <Phone className="w-3.5 h-3.5 text-slate-400" /> Phone Number *
+                      <Phone className="w-3.5 h-3.5 text-slate-400" />{' '}
+                      {signupType === 'money_exchange' ? 'WhatsApp Number *' : 'Phone Number *'}
                     </label>
                     <input
                       id="input-signup-phone"
@@ -676,7 +1031,7 @@ export const LoginPage: React.FC = () => {
                       required
                       value={signupPhone}
                       onChange={e => setSignupPhone(e.target.value)}
-                      placeholder="+971 50 123 4567"
+                      placeholder={signupType === 'money_exchange' ? '+974 5000 0000' : '+971 50 123 4567'}
                       className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl bg-slate-50/70 focus:ring-2 focus:ring-[#2563EB]/25 focus:border-[#2563EB] focus:outline-none"
                     />
                   </div>
@@ -695,6 +1050,39 @@ export const LoginPage: React.FC = () => {
                         className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl bg-slate-50/70 focus:ring-2 focus:ring-[#2563EB]/25 focus:border-[#2563EB] focus:outline-none"
                       />
                     </div>
+                  )}
+
+                  {signupType === 'money_exchange' && (
+                    <>
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
+                          <MapPin className="w-3.5 h-3.5 text-slate-400" /> Main Office Location *
+                        </label>
+                        <input
+                          id="input-signup-main-office"
+                          type="text"
+                          required
+                          value={signupMainOfficeLocation}
+                          onChange={e => setSignupMainOfficeLocation(e.target.value)}
+                          placeholder="e.g. Souq Waqif, Doha"
+                          className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl bg-slate-50/70 focus:ring-2 focus:ring-[#1B3FA0]/25 focus:border-[#1B3FA0] focus:outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
+                          <MapPin className="w-3.5 h-3.5 text-slate-400" /> Business Location (Optional)
+                        </label>
+                        <input
+                          id="input-signup-first-branch"
+                          type="text"
+                          value={signupFirstBranchLocation}
+                          onChange={e => setSignupFirstBranchLocation(e.target.value)}
+                          placeholder="e.g. Al Wakrah Street, Doha"
+                          className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl bg-slate-50/70 focus:ring-2 focus:ring-[#1B3FA0]/25 focus:border-[#1B3FA0] focus:outline-none"
+                        />
+                      </div>
+                    </>
                   )}
 
                   <div className={signupType === 'tour_operator' ? '' : 'sm:col-span-2'}>
@@ -726,12 +1114,18 @@ export const LoginPage: React.FC = () => {
                 <button
                   id="btn-signup-submit"
                   type="submit"
-                  className="w-full py-3.5 bg-[#2563EB] hover:bg-[#1D4ED8] active:scale-[0.99] text-white text-sm font-semibold rounded-xl transition-all shadow-sm flex items-center justify-center gap-2 mt-2 cursor-pointer"
+                  className={`w-full py-3.5 active:scale-[0.99] text-white text-sm font-semibold rounded-xl transition-all shadow-sm flex items-center justify-center gap-2 mt-2 cursor-pointer ${
+                    signupType === 'money_exchange'
+                      ? 'bg-[#0E2566] hover:bg-[#1B3FA0]'
+                      : 'bg-[#2563EB] hover:bg-[#1D4ED8]'
+                  }`}
                 >
                   <span>
                     {signupType === 'merchant'
                       ? 'Create Merchant Account'
-                      : 'Register as Tour Operator'}
+                      : signupType === 'tour_operator'
+                        ? 'Register as Tour Operator'
+                        : 'Register Money Exchange Account'}
                   </span>
                   <ArrowRight className="w-4 h-4 shrink-0" />
                 </button>
@@ -866,6 +1260,90 @@ export const LoginPage: React.FC = () => {
                     </div>
                   </div>
                 </>
+              ) : activeTab === 'money_exchange' ? (
+                /* MONEY EXCHANGE FIELDS */
+                <>
+                  {exchanges.length > 0 && (
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center justify-between">
+                        <span className="flex items-center gap-1.5">
+                          <ArrowLeftRight className="w-3.5 h-3.5 text-[#1B3FA0]" /> Select Exchange House
+                        </span>
+                        <span className="text-[10px] text-[#1B3FA0] font-bold">({exchanges.length} Registered)</span>
+                      </label>
+                      <div className="relative">
+                        <select
+                          id="select-login-exchange"
+                          value={selectedExchangeId}
+                          onChange={e => handleExchangeSelect(e.target.value)}
+                          className="w-full px-3.5 py-2.5 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#1B3FA0] focus:outline-none bg-slate-50/50 font-bold text-slate-800 appearance-none pr-8 transition-all"
+                        >
+                          {exchanges.map(ex => (
+                            <option key={ex.id} value={ex.id}>
+                              {ex.name} — {ex.contactPerson} ({ex.approvalStatus})
+                            </option>
+                          ))}
+                        </select>
+                        <ArrowLeftRight className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      </div>
+                    </div>
+                  )}
+
+                  {exchanges.length === 0 && (
+                    <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-[#0E2566] flex items-center justify-between gap-2">
+                      <span>No Money Exchange accounts yet.</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAuthMode('signup');
+                          setSignupType('money_exchange');
+                        }}
+                        className="font-bold text-[#1B3FA0] underline shrink-0 cursor-pointer"
+                      >
+                        Sign Up
+                      </button>
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
+                      <Mail className="w-3.5 h-3.5 text-slate-400" /> Exchange Email Address
+                    </label>
+                    <input
+                      id="input-exchange-email"
+                      type="email"
+                      required
+                      value={exchangeEmail}
+                      onChange={e => setExchangeEmail(e.target.value)}
+                      placeholder="rates@exchange.qa"
+                      className="w-full px-3.5 py-2.5 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#1B3FA0] focus:outline-none bg-slate-50/50 font-medium text-slate-800 transition-all"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
+                      <Lock className="w-3.5 h-3.5 text-slate-400" /> Account Password
+                    </label>
+                    <div className="relative">
+                      <input
+                        id="input-exchange-password"
+                        type={showPassword ? 'text' : 'password'}
+                        required
+                        value={exchangePassword}
+                        onChange={e => setExchangePassword(e.target.value)}
+                        placeholder="••••••••"
+                        className="w-full px-3.5 py-2.5 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#1B3FA0] focus:outline-none bg-slate-50/50 font-medium text-slate-800 pr-10 transition-all"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+                      >
+                        {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+                  </div>
+                </>
               ) : (
                 /* MERCHANT FIELDS */
                 <>
@@ -986,7 +1464,9 @@ export const LoginPage: React.FC = () => {
                     ? 'Sign In to Admin Portal'
                     : activeTab === 'tour_operator'
                       ? `Sign In to ${selectedOperator?.operatorName || 'Tour Operator Portal'}`
-                      : `Sign In to ${selectedMerchant?.businessName || 'Store Portal'}`}
+                      : activeTab === 'money_exchange'
+                        ? `Sign In to ${selectedExchange?.name || 'Money Exchange Portal'}`
+                        : `Sign In to ${selectedMerchant?.businessName || 'Store Portal'}`}
                 </span>
                 <ArrowRight className="w-4 h-4 shrink-0" />
               </button>
@@ -1064,7 +1544,7 @@ export const LoginPage: React.FC = () => {
         {forgotStep === 'email' && (
           <form onSubmit={handleSendResetCode} className="space-y-4 text-xs">
             {/* Account Type Toggle */}
-            <div className="p-1 bg-slate-100 rounded-xl grid grid-cols-3 gap-1 border border-slate-200/80">
+            <div className="p-1 bg-slate-100 rounded-xl grid grid-cols-2 sm:grid-cols-4 gap-1 border border-slate-200/80">
               <button
                 type="button"
                 id="forgot-role-admin"
@@ -1113,6 +1593,22 @@ export const LoginPage: React.FC = () => {
                 <Compass className="w-3.5 h-3.5" />
                 Tour Op
               </button>
+              <button
+                type="button"
+                id="forgot-role-money-exchange"
+                onClick={() => {
+                  setResetRole('money_exchange');
+                  setResetIdentifier(exchangeEmail);
+                }}
+                className={`py-2 rounded-lg font-bold transition-all cursor-pointer flex items-center justify-center gap-1 ${
+                  resetRole === 'money_exchange'
+                    ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                <ArrowLeftRight className="w-3.5 h-3.5" />
+                Exchange
+              </button>
             </div>
 
             <div>
@@ -1122,7 +1618,9 @@ export const LoginPage: React.FC = () => {
                   ? 'Admin Email Address'
                   : resetRole === 'tour_operator'
                     ? 'Tour Operator Email or Username'
-                    : 'Merchant Email or Username'}
+                    : resetRole === 'money_exchange'
+                      ? 'Money Exchange Email Address'
+                      : 'Merchant Email or Username'}
               </label>
               <input
                 id="input-forgot-identifier"
@@ -1135,7 +1633,9 @@ export const LoginPage: React.FC = () => {
                     ? 'admin@xamate.com'
                     : resetRole === 'tour_operator'
                       ? 'operator@tours.com'
-                      : 'merchant@store.com'
+                      : resetRole === 'money_exchange'
+                        ? 'rates@exchange.qa'
+                        : 'merchant@store.com'
                 }
                 className="w-full px-3.5 py-2.5 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#4285F4] focus:outline-none bg-slate-50/50 font-medium text-slate-800"
               />

@@ -191,10 +191,15 @@ function saveAdminState(state: any, delayMs = 800) {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
     try {
+      const existingRemote = await loadAdminState();
+      const mergedValue =
+        existingRemote && typeof existingRemote === 'object'
+          ? { ...existingRemote, ...state }
+          : state;
       const res = await fetch(`${SUPABASE_URL}/rest/v1/app_settings`, {
         method: 'POST',
         headers: { ...headers, Prefer: 'resolution=merge-duplicates' },
-        body: JSON.stringify([{ key: 'admin_panel_state', value: state }]),
+        body: JSON.stringify([{ key: 'admin_panel_state', value: mergedValue }]),
       });
       if (res.ok) {
         await syncAdminTables(state);
@@ -234,7 +239,7 @@ export interface ToastMessage {
 interface AppContextType {
   isAuthenticated: boolean;
   currentUser: AuthUser | null;
-  login: (role: UserRole, email: string, merchantId?: string, tourOperatorId?: string) => void;
+  login: (role: UserRole, email: string, merchantId?: string, tourOperatorId?: string, moneyExchangeId?: string) => void;
   logout: () => void;
 
   role: UserRole;
@@ -793,13 +798,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const setRole = (newRole: UserRole) => {
     setRoleState(newRole);
-    setActiveNavState(newRole === 'tour_operator' ? 'tour-packages' : 'dashboard');
+    setActiveNavState(
+      newRole === 'tour_operator'
+        ? 'tour-packages'
+        : newRole === 'money_exchange'
+          ? 'money-exchange'
+          : 'dashboard'
+    );
     const roleLabel =
       newRole === 'super_admin'
         ? 'Super Admin'
         : newRole === 'tour_operator'
           ? 'Tour Operator Portal'
-          : 'Merchant Portal';
+          : newRole === 'money_exchange'
+            ? 'Money Exchange Portal'
+            : 'Merchant Portal';
     addToast('info', `Switched view to ${roleLabel}`);
   };
 
@@ -1424,7 +1437,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     selectedRole: UserRole,
     email: string,
     targetMerchantId?: string,
-    targetTourOperatorId?: string
+    targetTourOperatorId?: string,
+    targetMoneyExchangeId?: string
   ) => {
     setRoleState(selectedRole);
     if (selectedRole === 'merchant' && targetMerchantId) {
@@ -1446,28 +1460,41 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ? 'Alex Thorne'
           : selectedRole === 'tour_operator'
             ? foundOperator?.contactName || foundOperator?.operatorName || 'Tour Operator'
-            : foundMerchant?.ownerName || 'Store Owner',
+            : selectedRole === 'money_exchange'
+              ? email.split('@')[0] || 'Money Exchange'
+              : foundMerchant?.ownerName || 'Store Owner',
       email:
         email ||
         (selectedRole === 'super_admin'
           ? 'admin@xamate.com'
           : selectedRole === 'tour_operator'
             ? foundOperator?.email || 'operator@xamate.com'
-            : foundMerchant?.email || 'merchant@xamate.com'),
+            : selectedRole === 'money_exchange'
+              ? 'exchange@xamate.com'
+              : foundMerchant?.email || 'merchant@xamate.com'),
       role: selectedRole,
       merchantId: selectedRole === 'merchant' ? (targetMerchantId || activeMerchantId) : undefined,
-      tourOperatorId: selectedRole === 'tour_operator' ? (targetTourOperatorId || activeTourOperatorId) : undefined
+      tourOperatorId: selectedRole === 'tour_operator' ? (targetTourOperatorId || activeTourOperatorId) : undefined,
+      moneyExchangeId: selectedRole === 'money_exchange' ? targetMoneyExchangeId : undefined,
     };
 
     setCurrentUser(user);
     setIsAuthenticated(true);
-    setActiveNavState(selectedRole === 'tour_operator' ? 'tour-packages' : 'dashboard');
+    setActiveNavState(
+      selectedRole === 'tour_operator'
+        ? 'tour-packages'
+        : selectedRole === 'money_exchange'
+          ? 'money-exchange'
+          : 'dashboard'
+    );
     const targetName =
       selectedRole === 'super_admin'
         ? 'Super Admin'
         : selectedRole === 'tour_operator'
           ? foundOperator?.operatorName || 'Tour Operator'
-          : foundMerchant?.businessName || 'Merchant';
+          : selectedRole === 'money_exchange'
+            ? 'Money Exchange'
+            : foundMerchant?.businessName || 'Merchant';
     addToast('success', `Logged in successfully as ${targetName}`);
   };
 

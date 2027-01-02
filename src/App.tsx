@@ -6,6 +6,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
+import { MoneyExchangeProvider } from './context/MoneyExchangeContext';
 import { Header } from './components/layout/Header';
 import { Sidebar } from './components/layout/Sidebar';
 import { ToastNotifications } from './components/common/ToastNotifications';
@@ -40,6 +41,9 @@ import { MerchantSettings } from './components/merchant/MerchantSettings';
 // Tour Operator Views
 import { TourPackagesManager } from './components/tour/TourPackagesManager';
 import { TourBookingsManager } from './components/tour/TourBookingsManager';
+
+// Money Exchange Views
+import { MoneyExchangeManager } from './components/moneyexchange/MoneyExchangeManager';
 
 const MainContent: React.FC = () => {
   const { isAuthenticated, role, activeNav } = useApp();
@@ -102,6 +106,8 @@ const MainContent: React.FC = () => {
         return <TourPackagesManager mode="super_admin" />;
       case 'tour-bookings':
         return <TourBookingsManager mode="super_admin" />;
+      case 'money-exchange':
+        return <MoneyExchangeManager mode="super_admin" />;
       case 'subscriptions':
         return <SubscriptionsManager />;
       case 'payments':
@@ -156,9 +162,14 @@ const MainContent: React.FC = () => {
     }
   };
 
+  const renderMoneyExchangeView = () => {
+    return <MoneyExchangeManager mode="money_exchange" />;
+  };
+
   const renderActiveView = () => {
     if (role === 'super_admin') return renderSuperAdminView();
     if (role === 'tour_operator') return renderTourOperatorView();
+    if (role === 'money_exchange') return renderMoneyExchangeView();
     return renderMerchantView();
   };
 
@@ -186,7 +197,7 @@ const MainContent: React.FC = () => {
           {/* Clean Minimal Footer (scrolls naturally so bottom buttons stay unobstructed on mobile) */}
           <footer className="py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-white border-t border-slate-200/80 flex items-center px-4 sm:px-6 lg:px-7 text-xs font-medium text-slate-500 justify-between flex-shrink-0 mt-auto">
             <span className="truncate">© 2026 Xamate. All rights reserved.</span>
-            <span className="hidden sm:inline text-slate-400">Admin, Merchant & Tour Portal</span>
+            <span className="hidden sm:inline text-slate-400">Admin, Merchant, Tour & Exchange Portal</span>
           </footer>
         </div>
       </main>
@@ -199,7 +210,9 @@ const MainContent: React.FC = () => {
 export default function App() {
   return (
     <AppProvider>
-      <MainContent />
+      <MoneyExchangeProvider>
+        <MainContent />
+      </MoneyExchangeProvider>
     </AppProvider>
   );
 }
