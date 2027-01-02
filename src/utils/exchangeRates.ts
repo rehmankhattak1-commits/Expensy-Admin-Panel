@@ -1,4 +1,6 @@
 import {
+  BusinessDayName,
+  DayBusinessHours,
   ExchangeCurrencyCode,
   ExchangeCurrencyRates,
   ExchangeSubscriptionCurrency,
@@ -232,6 +234,17 @@ export const buildPublishedExchangeRates = (
       crNumber: ex.crNumber,
       contactPerson: ex.contactPerson,
       mainOfficeLocation: ex.mainOfficeLocation,
+      ...(ex.businessHours && ex.businessHours.length > 0
+        ? (() => {
+            const sanitized = sanitizeBusinessHours(ex.businessHours);
+            const status = getExchangeOpenStatus(sanitized);
+            return {
+              businessHours: sanitized,
+              isOpenNow: status.isOpen,
+              openStatusLabel: status.label,
+            };
+          })()
+        : {}),
       updatedAt: mainPost.updatedAt || ex.updatedAt || formatDisplayTimestamp(),
       rates: sanitizeExchangeRates(mainPost.rates),
       branchRates,
@@ -295,6 +308,116 @@ export const buildEmptyRates = (): ExchangeCurrencyRates => ({
   LKR: 0,
   NPR: 0,
 });
+
+export const WEEK_DAYS: BusinessDayName[] = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+];
+
+export const createDefaultBusinessHours = (): DayBusinessHours[] =>
+  WEEK_DAYS.map(day => ({
+    day,
+    open: '09:00',
+    close: '22:00',
+    closed: false,
+  }));
+
+export const sanitizeBusinessHours = (hours?: DayBusinessHours[]): DayBusinessHours[] => {
+  const byDay = new Map<string, DayBusinessHours>();
+  if (Array.isArray(hours)) {
+    for (const item of hours) {
+      if (item && typeof item.day === 'string') {
+        byDay.set(item.day, {
+          day: item.day as BusinessDayName,
+          open: typeof item.open === 'string' && /^\d{2}:\d{2}$/.test(item.open) ? item.open : '09:00',
+          close: typeof item.close === 'string' && /^\d{2}:\d{2}$/.test(item.close) ? item.close : '22:00',
+          closed: Boolean(item.closed),
+        });
+      }
+    }
+  }
+  return WEEK_DAYS.map(day => byDay.get(day) || { day, open: '09:00', close: '22:00', closed: false });
+};
+
+const JS_DAY_TO_NAME: BusinessDayName[] = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+];
+
+const parseTimeToMinutes = (hhmm: string): number => {
+  const [h, m] = hhmm.split(':').map(Number);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return 0;
+  return h * 60 + m;
+};
+
+export interface ExchangeOpenStatus {
+  isOpen: boolean;
+  label: 'Open Now' | 'Closed';
+  detail: string;
+}
+
+/**
+ * Evaluates whether an exchange is currently Open or Closed based on its
+ * full-week business hours schedule (including overnight hours).
+ */
+export const getExchangeOpenStatus = (
+  hours?: DayBusinessHours[],
+  now = new Date()
+): ExchangeOpenStatus => {
+  const schedule = sanitizeBusinessHours(hours);
+  const byDay = new Map<BusinessDayName, DayBusinessHours>();
+  for (const row of schedule) byDay.set(row.day, row);
+
+  const todayIdx = now.getDay();
+  const yesterdayIdx = (todayIdx + 6) % 7;
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+
+  const yesterdayRow = byDay.get(JS_DAY_TO_NAME[yesterdayIdx]);
+  if (yesterdayRow && !yesterdayRow.closed) {
+    const yOpen = parseTimeToMinutes(yesterdayRow.open);
+    const yClose = parseTimeToMinutes(yesterdayRow.close);
+    if (yClose < yOpen && nowMinutes < yClose) {
+      return { isOpen: true, label: 'Open Now', detail: `Closes at ${yesterdayRow.close}` };
+    }
+  }
+
+  const todayRow = byDay.get(JS_DAY_TO_NAME[todayIdx]);
+  if (!todayRow || todayRow.closed) {
+    return { isOpen: false, label: 'Closed', detail: 'Closed today' };
+  }
+
+  const tOpen = parseTimeToMinutes(todayRow.open);
+  const tClose = parseTimeToMinutes(todayRow.close);
+
+  if (tOpen === tClose) {
+    return { isOpen: true, label: 'Open Now', detail: 'Open 24 hours' };
+  }
+  if (tClose > tOpen) {
+    if (nowMinutes >= tOpen && nowMinutes < tClose) {
+      return { isOpen: true, label: 'Open Now', detail: `Closes at ${todayRow.close}` };
+    }
+    return {
+      isOpen: false,
+      label: 'Closed',
+      detail: nowMinutes < tOpen ? `Opens at ${todayRow.open}` : 'Closed for today',
+    };
+  }
+  // Overnight shift starting today
+  if (nowMinutes >= tOpen) {
+    return { isOpen: true, label: 'Open Now', detail: `Closes at ${todayRow.close}` };
+  }
+  return { isOpen: false, label: 'Closed', detail: `Opens at ${todayRow.open}` };
+};
 
 const COUNTRY_TO_CURRENCY: Record<string, ExchangeSubscriptionCurrency> = {
   US: 'USD',

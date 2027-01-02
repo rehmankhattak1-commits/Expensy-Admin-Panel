@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { useMoneyExchange } from '../../context/MoneyExchangeContext';
-import { UserRole, TourOperatorPlanTier, ExchangeSubscriptionCurrency } from '../../types';
+import { UserRole, TourOperatorPlanTier, ExchangeSubscriptionCurrency, DayBusinessHours } from '../../types';
 import { TOUR_OPERATOR_PLANS, getTourPlanByTier, addMonthsToDate } from '../../data/tourPlans';
 import {
   QAR_PER_USD,
   SUBSCRIPTION_COUNTRY_LIST,
+  createDefaultBusinessHours,
   detectLocalSubscriptionCurrency,
   fetchIpSubscriptionCurrency,
   formatSubscriptionAmount,
@@ -13,6 +14,7 @@ import {
 } from '../../utils/exchangeRates';
 import { XamateLogo } from '../common/XamateLogo';
 import { Modal } from '../common/Modal';
+import { BusinessHoursEditor } from '../moneyexchange/BusinessHoursEditor';
 import { 
   ShieldCheck, 
   Store, 
@@ -112,6 +114,9 @@ export const LoginPage: React.FC = () => {
   );
   const userPickedSignupCurrencyRef = useRef(false);
   const [signupExchangePlan, setSignupExchangePlan] = useState<'monthly' | 'six_month' | 'yearly'>('monthly');
+  const [signupBusinessHours, setSignupBusinessHours] = useState<DayBusinessHours[]>(() =>
+    createDefaultBusinessHours()
+  );
 
   useEffect(() => {
     let active = true;
@@ -466,6 +471,7 @@ export const LoginPage: React.FC = () => {
         firstBranchLocation: signupFirstBranchLocation.trim() || undefined,
         autoApprove: false,
         preferredPlan: signupExchangePlan,
+        businessHours: signupBusinessHours,
       });
       login('money_exchange', created.email, undefined, undefined, created.id);
     }
@@ -1079,6 +1085,14 @@ export const LoginPage: React.FC = () => {
                           onChange={e => setSignupFirstBranchLocation(e.target.value)}
                           placeholder="e.g. Al Wakrah Street, Doha"
                           className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl bg-slate-50/70 focus:ring-2 focus:ring-[#1B3FA0]/25 focus:border-[#1B3FA0] focus:outline-none"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-2">
+                        <BusinessHoursEditor
+                          value={signupBusinessHours}
+                          onChange={setSignupBusinessHours}
+                          compact
                         />
                       </div>
                     </>

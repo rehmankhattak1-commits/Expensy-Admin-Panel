@@ -35,6 +35,7 @@ import {
   EXCHANGE_CURRENCIES,
   QAR_PER_USD,
   formatDisplayTimestamp,
+  getExchangeOpenStatus,
   isExchangeLiveEligible,
   isSafeExternalUrl,
   isSubscriptionExpired,
@@ -701,6 +702,26 @@ export const MoneyExchangeManager: React.FC<MoneyExchangeManagerProps> = ({ mode
                               Live in App
                             </span>
                           )}
+                          {(() => {
+                            const openStatus = getExchangeOpenStatus(ex.businessHours);
+                            return (
+                              <span
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase border shrink-0 ${
+                                  openStatus.isOpen
+                                    ? 'bg-[#1FA36B]/12 text-[#1FA36B] border-[#1FA36B]/30'
+                                    : 'bg-rose-50 text-rose-600 border-rose-200'
+                                }`}
+                                title={openStatus.detail}
+                              >
+                                <span
+                                  className={`w-1.5 h-1.5 rounded-full ${
+                                    openStatus.isOpen ? 'bg-[#1FA36B]' : 'bg-rose-500'
+                                  }`}
+                                />
+                                {openStatus.label}
+                              </span>
+                            );
+                          })()}
                         </div>
 
                         <p className="text-xs text-slate-500 mt-0.5 truncate">

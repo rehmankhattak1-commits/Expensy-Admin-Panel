@@ -334,6 +334,22 @@ export interface ExchangeCurrencyRates {
 
 export type MoneyExchangePlanType = 'monthly' | 'six_month' | 'yearly' | 'trial' | 'none';
 
+export type BusinessDayName =
+  | 'Monday'
+  | 'Tuesday'
+  | 'Wednesday'
+  | 'Thursday'
+  | 'Friday'
+  | 'Saturday'
+  | 'Sunday';
+
+export interface DayBusinessHours {
+  day: BusinessDayName;
+  open: string; // HH:mm 24h format, e.g. '09:00'
+  close: string; // HH:mm 24h format, e.g. '22:00'
+  closed: boolean;
+}
+
 export interface MoneyExchange {
   id: string;
   name: string;
@@ -358,6 +374,7 @@ export interface MoneyExchange {
   subscriptionPaymentStatus: 'paid' | 'unpaid' | 'trial';
   manualOverrideEnabled?: boolean; // Super Admin manual override to keep live even if expired
   renewalRequestedAt?: string;
+  businessHours?: DayBusinessHours[];
 }
 
 export interface MoneyExchangeBranch {
@@ -371,6 +388,7 @@ export interface MoneyExchangeBranch {
   email?: string;
   type: 'Main Office' | 'Branch';
   enabled: boolean;
+  businessHours?: DayBusinessHours[];
   createdAt: string;
   updatedAt: string;
 }
@@ -423,6 +441,9 @@ export interface PublishedExchangeRateItem {
   crNumber: string;
   contactPerson: string;
   mainOfficeLocation: string;
+  businessHours?: DayBusinessHours[];
+  isOpenNow?: boolean;
+  openStatusLabel?: string;
   updatedAt: string;
   rates: ExchangeCurrencyRates;
   branchRates: PublishedExchangeBranchRate[];

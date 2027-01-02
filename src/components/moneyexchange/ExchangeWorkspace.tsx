@@ -29,6 +29,7 @@ import {
   BarChart3,
 } from 'lucide-react';
 import {
+  DayBusinessHours,
   ExchangeCurrencyCode,
   ExchangeCurrencyRates,
   MoneyExchange,
@@ -38,8 +39,10 @@ import {
 import {
   EXCHANGE_CURRENCIES,
   buildEmptyRates,
+  getExchangeOpenStatus,
   isSafeExternalUrl,
   normalizeWhatsappDigits,
+  sanitizeBusinessHours,
 } from '../../utils/exchangeRates';
 import { downloadMonthlyExchangePdf } from '../../utils/exchangePdfReport';
 import {
@@ -52,6 +55,7 @@ import { Modal } from '../common/Modal';
 import { ExchangeOwnSubscriptionCard } from './ExchangeSubscriptionPanel';
 import { BulkRateCsvUploader } from './BulkRateCsvUploader';
 import { ExchangeAnalyticsPanel } from './ExchangeAnalyticsPanel';
+import { BusinessHoursEditor } from './BusinessHoursEditor';
 
 type WorkspaceTab = ExchangeWorkspaceTab;
 
@@ -165,6 +169,9 @@ export const ExchangeWorkspace: React.FC<ExchangeWorkspaceProps> = ({
   const [profWhatsapp, setProfWhatsapp] = useState(exchange.whatsapp || '');
   const [profEmail, setProfEmail] = useState(exchange.email || '');
   const [profLocation, setProfLocation] = useState(exchange.mainOfficeLocation || '');
+  const [profBusinessHours, setProfBusinessHours] = useState<DayBusinessHours[]>(() =>
+    sanitizeBusinessHours(exchange.businessHours)
+  );
 
   const handleLogoFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -198,6 +205,7 @@ export const ExchangeWorkspace: React.FC<ExchangeWorkspaceProps> = ({
       whatsapp: normalizeWhatsappDigits(profWhatsapp),
       email: profEmail.trim().toLowerCase(),
       mainOfficeLocation: profLocation.trim(),
+      businessHours: sanitizeBusinessHours(profBusinessHours),
     });
   };
 
@@ -728,6 +736,29 @@ export const ExchangeWorkspace: React.FC<ExchangeWorkspaceProps> = ({
                         Verified
                       </span>
                     )}
+                    {(() => {
+                      const openStatus = getExchangeOpenStatus(exchange.businessHours);
+                      return (
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase border ${
+                            openStatus.isOpen
+                              ? 'bg-[#1FA36B]/12 text-[#1FA36B] border-[#1FA36B]/30'
+                              : 'bg-rose-50 text-rose-600 border-rose-200'
+                          }`}
+                          title={openStatus.detail}
+                        >
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              openStatus.isOpen ? 'bg-[#1FA36B] animate-pulse' : 'bg-rose-500'
+                            }`}
+                          />
+                          {openStatus.label}
+                          <span className="normal-case font-semibold opacity-80">
+                            • {openStatus.detail}
+                          </span>
+                        </span>
+                      );
+                    })()}
                   </div>
                   <p className="text-[11px] text-slate-500 mt-0.5">
                     Created: {exchange.createdAt || '—'} • Updated: {exchange.updatedAt || '—'}
@@ -874,6 +905,13 @@ export const ExchangeWorkspace: React.FC<ExchangeWorkspaceProps> = ({
                     Upload Logo
                   </button>
                 </div>
+              </div>
+
+              <div className="md:col-span-2">
+                <BusinessHoursEditor
+                  value={profBusinessHours}
+                  onChange={setProfBusinessHours}
+                />
               </div>
             </div>
 

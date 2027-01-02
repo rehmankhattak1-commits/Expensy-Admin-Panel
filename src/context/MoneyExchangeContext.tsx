@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CustomExchangeCurrency,
+  DayBusinessHours,
   ExchangeCurrencyRates,
   MoneyExchange,
   MoneyExchangeBranch,
@@ -23,6 +24,7 @@ import {
   buildPublishedExchangeRates,
   formatDisplayTimestamp,
   normalizeWhatsappDigits,
+  sanitizeBusinessHours,
   sanitizeExchangeRates,
 } from '../utils/exchangeRates';
 import { supabase } from '../lib/supabase';
@@ -42,6 +44,7 @@ export interface MoneyExchangeSignupInput {
   logo?: string;
   autoApprove?: boolean;
   preferredPlan?: 'trial' | 'monthly' | 'six_month' | 'yearly';
+  businessHours?: DayBusinessHours[];
 }
 
 export interface AddBranchInput {
@@ -447,6 +450,9 @@ export const MoneyExchangeProvider: React.FC<{ children: React.ReactNode }> = ({
           ? 'trial'
           : 'unpaid',
       manualOverrideEnabled: false,
+      ...(input.businessHours && input.businessHours.length > 0
+        ? { businessHours: sanitizeBusinessHours(input.businessHours) }
+        : {}),
     };
 
     const nextExchanges = [newExchange, ...exchangesRef.current];
@@ -465,6 +471,9 @@ export const MoneyExchangeProvider: React.FC<{ children: React.ReactNode }> = ({
       email: input.email.trim().toLowerCase(),
       type: input.officeType,
       enabled: true,
+      ...(input.businessHours && input.businessHours.length > 0
+        ? { businessHours: sanitizeBusinessHours(input.businessHours) }
+        : {}),
       createdAt: today,
       updatedAt: now,
     };
